@@ -10,7 +10,7 @@ import {
   switchLayout,
   updateElement,
 } from "../src/lib/story-editor-document";
-import { hasPosterImage } from "../src/lib/export-story";
+import { hasPosterImage, hasPrimaryArtwork } from "../src/lib/export-story";
 
 const movie: Movie = {
   id: "movie-editor",
@@ -154,7 +154,21 @@ describe("layout switching", () => {
     const next = switchLayout(document, movie, activity, "half-and-half");
 
     expect(next.templateId).toBe("midnight");
-    expect(next.canvas.backgroundColor).toBe(document.canvas.backgroundColor);
+    expect(next.canvas.backgroundColor).toBe("#E9EFF8");
+  });
+
+  it("carries a deliberate background override into a new layout", () => {
+    const document = buildSingleFilmDocument(movie, activity, {
+      layout: "poster",
+      templateId: "noir",
+    });
+    const custom: StoryDocument = {
+      ...document,
+      canvas: { ...document.canvas, backgroundColor: "#123456" },
+    };
+
+    const next = switchLayout(custom, movie, activity, "half-and-half");
+    expect(next.canvas.backgroundColor).toBe("#123456");
   });
 
   it("restores each layout's own eyebrow and meta when they were not edited", () => {
@@ -189,7 +203,7 @@ describe("layout switching", () => {
 
     expect(
       sideReview.elements.find((element) => element.id === "el-meta")?.content,
-    ).toBe("CELINE SONG • 2023");
+    ).toBe("Celine Song, 2023");
     expect(
       sideReview.elements.find((element) => element.id === "el-date-header")
         ?.content,
@@ -210,6 +224,18 @@ describe("layout switching", () => {
       sideReview.elements.find((element) => element.id === "el-date-header")
         ?.content,
     ).toBe("WATCHED WITH FRIENDS");
+  });
+
+  it("gives the editorial layouts their own paper canvas", () => {
+    const poster = buildSingleFilmDocument(movie, activity, {
+      layout: "poster",
+      templateId: "film-stock",
+    });
+    const halfAndHalf = switchLayout(poster, movie, activity, "half-and-half");
+    const sideReview = switchLayout(poster, movie, activity, "side-review");
+
+    expect(halfAndHalf.canvas.backgroundColor).toBe("#F3EBDD");
+    expect(sideReview.canvas.backgroundColor).toBe("#F3EBDD");
   });
 });
 
@@ -265,5 +291,28 @@ describe("export availability", () => {
       ),
     };
     expect(hasPosterImage(withoutPoster)).toBe(false);
+  });
+
+  it("checks the artwork source declared by each layout", () => {
+    const editorial = buildSingleFilmDocument(movie, activity, {
+      layout: "half-and-half",
+      templateId: "film-stock",
+    });
+    expect(hasPrimaryArtwork(editorial)).toBe(true);
+
+    const withoutPoster: StoryDocument = {
+      ...editorial,
+      elements: editorial.elements.map((element) =>
+        element.type === "poster" ? { ...element, content: "" } : element,
+      ),
+    };
+    expect(hasPrimaryArtwork(withoutPoster)).toBe(false);
+
+    const cinematic = buildSingleFilmDocument(movie, activity, {
+      layout: "review-card",
+      templateId: "noir",
+    });
+    expect(cinematic.metadata.primaryArtwork).toBe("backdrop");
+    expect(hasPrimaryArtwork(cinematic)).toBe(false);
   });
 });

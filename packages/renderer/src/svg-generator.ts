@@ -149,11 +149,15 @@ function renderPosterPlaceholder(element: StoryElement): string {
 function renderBackdrop(element: StoryElement): string {
   const { x, y, width, height } = element.rect;
   const fallbackFill = element.style.fill || "none";
-  const overlay = element.metadata?.scrim;
-  const scrim =
-    overlay === "none"
-      ? ""
-      : `<rect width="${width}" height="${height}" fill="url(#backdrop-scrim-${element.id})" />`;
+  const overlay = element.metadata?.scrim ?? "bottom";
+  const bottomScrim =
+    overlay === "bottom" || overlay === "both"
+      ? `<rect width="${width}" height="${height}" fill="url(#backdrop-scrim-${element.id})" />`
+      : "";
+  const topScrim =
+    overlay === "top" || overlay === "both"
+      ? `<rect width="${width}" height="${height}" fill="url(#backdrop-scrim-top-${element.id})" />`
+      : "";
   const image = element.content
     ? `<image href="${escapeXml(element.content)}" width="${width}" height="${height}" preserveAspectRatio="xMidYMid slice" />`
     : "";
@@ -162,28 +166,65 @@ function renderBackdrop(element: StoryElement): string {
     <g id="${element.id}" transform="translate(${x}, ${y})">
       <rect width="${width}" height="${height}" fill="${fallbackFill}" />
       ${image}
-      ${scrim}
+      ${topScrim}
+      ${bottomScrim}
     </g>
   `;
 }
 
 function renderText(element: StoryElement): string {
-  const { x, y, width } = element.rect;
+  const { x, y, width, height } = element.rect;
   const style = element.style;
   const fill = style.fill || "#F2EFE8";
-  const fontSize = style.fontSize || 32;
+  const authoredFontSize = style.fontSize || 32;
   const fontWeight = style.fontWeight || "normal";
   const fontStyle = style.fontStyle || "normal";
   const letterSpacing = style.letterSpacing || "normal";
   const opacity = style.opacity ?? 1;
   const fontFamily = style.fontFamily || '"Inter", sans-serif';
-  const maxCharsPerLine =
-    numberMetadata(element, "maxCharsPerLine") ??
-    Math.max(16, Math.floor(width / (fontSize * 0.52)));
+  const configuredMaxChars = numberMetadata(element, "maxCharsPerLine");
   const maxLines = numberMetadata(element, "maxLines");
-  const lineHeight = numberMetadata(element, "lineHeight") ?? fontSize * 1.25;
+  const lineHeightRatio = numberMetadata(element, "lineHeightRatio");
+  const absoluteLineHeight = numberMetadata(element, "lineHeight");
+  const autoFit = element.metadata?.autoFit === true;
+  const rawContent = element.content || "";
+  const content =
+    element.metadata?.uppercase === true
+      ? rawContent.toUpperCase()
+      : rawContent;
 
-  const lines = wrapText(element.content || "", maxCharsPerLine, maxLines);
+  const lineHeightFor = (size: number) =>
+    lineHeightRatio !== undefined
+      ? size * lineHeightRatio
+      : (absoluteLineHeight ?? size * 1.25);
+  const charsFor = (size: number) =>
+    configuredMaxChars ?? Math.max(16, Math.floor(width / (size * 0.52)));
+
+  let fontSize = authoredFontSize;
+  let lineHeight = lineHeightFor(fontSize);
+  let lines = wrapText(content, charsFor(fontSize), maxLines);
+
+  if (autoFit) {
+    const fits = () =>
+      lines.length === 0 ||
+      (lines.length - 1) * lineHeight + fontSize <= height;
+    const floor = Math.max(14, Math.round(authoredFontSize * 0.55));
+
+    while (!fits() && fontSize > floor) {
+      fontSize = Math.max(floor, fontSize - 2);
+      lineHeight = lineHeightFor(fontSize);
+      lines = wrapText(content, charsFor(fontSize), maxLines);
+    }
+
+    if (!fits()) {
+      const availableLines = Math.max(
+        1,
+        Math.floor((height - fontSize) / lineHeight) + 1,
+      );
+      lines = wrapText(content, charsFor(fontSize), availableLines);
+    }
+  }
+
   const anchor =
     style.textAlign === "center"
       ? "middle"
@@ -281,13 +322,27 @@ export function renderStoryDocumentToSvg(
     }
 
     if (el.type === "backdrop") {
-      defs += `
+      const scrim = el.metadata?.scrim ?? "bottom";
+
+      if (scrim === "bottom" || scrim === "both") {
+        defs += `
         <linearGradient id="backdrop-scrim-${el.id}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#000000" stop-opacity="0.08" />
           <stop offset="58%" stop-color="#000000" stop-opacity="0.28" />
           <stop offset="100%" stop-color="#000000" stop-opacity="0.86" />
         </linearGradient>
       `;
+      }
+
+      if (scrim === "top" || scrim === "both") {
+        defs += `
+        <linearGradient id="backdrop-scrim-top-${el.id}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#000000" stop-opacity="0.72" />
+          <stop offset="42%" stop-color="#000000" stop-opacity="0.18" />
+          <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+        </linearGradient>
+      `;
+      }
     }
   }
 
@@ -312,8 +367,11 @@ export function renderStoryDocumentToSvg(
     switch (el.type) {
       case "poster": {
         const radius = el.style.borderRadius ?? 16;
+        const borderless = el.metadata?.borderless === true;
         const filter =
-          renderMode === "poster-only" ? "" : `filter="url(#story-shadow)"`;
+          renderMode === "poster-only" || borderless
+            ? ""
+            : `filter="url(#story-shadow)"`;
         const preserveAspectRatio =
           el.style.fit === "contain" ? "xMidYMid meet" : "xMidYMid slice";
         elementsSvg += `
@@ -322,7 +380,11 @@ export function renderStoryDocumentToSvg(
               ${renderPosterPlaceholder(el)}
               ${el.content ? `<image href="${escapeXml(el.content)}" width="${elW}" height="${elH}" preserveAspectRatio="${preserveAspectRatio}" />` : ""}
             </g>
-            <rect width="${elW}" height="${elH}" rx="${radius}" ry="${radius}" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+            ${
+              borderless
+                ? ""
+                : `<rect width="${elW}" height="${elH}" rx="${radius}" ry="${radius}" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2" />`
+            }
           </g>
         `;
         break;

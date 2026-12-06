@@ -1,9 +1,12 @@
+export type StoryPrimaryArtwork = "poster" | "backdrop";
+
 export interface StoryLayoutPreset {
   id: string;
   name: string;
   description: string;
   cinematic: boolean;
   defaultPaletteId: string;
+  primaryArtwork?: StoryPrimaryArtwork;
 }
 
 export const cinematicLayoutIds = [
@@ -38,28 +41,34 @@ export const storyLayouts: StoryLayoutPreset[] = [
       "Full-bleed backdrop with a contained poster and review details.",
     cinematic: true,
     defaultPaletteId: "noir",
+    primaryArtwork: "backdrop",
   },
   {
     id: "side-review",
     name: "Side Review",
-    description: "Paper card with the poster on the right and a serif review.",
+    description:
+      "Centered poster on warm paper with a serif review underneath.",
     cinematic: true,
     defaultPaletteId: "film-stock",
+    primaryArtwork: "poster",
   },
   {
     id: "half-and-half",
     name: "Half & Half",
-    description: "Backdrop on top, cream review panel underneath.",
+    description:
+      "Full-width poster on top with a cream editorial review panel below.",
     cinematic: true,
     defaultPaletteId: "film-stock",
+    primaryArtwork: "poster",
   },
   {
     id: "review-card",
     name: "Review Card",
     description:
-      "Floating paper card with a peeking poster and the full review.",
+      "Floating paper card with a peeking poster over a full-bleed backdrop.",
     cinematic: true,
     defaultPaletteId: "noir",
+    primaryArtwork: "backdrop",
   },
   {
     id: "spotlight",

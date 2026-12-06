@@ -265,6 +265,7 @@ export const StoryDocumentSchema = z.object({
   metadata: z.object({
     movieId: z.string().optional(),
     activityId: z.string().optional(),
+    primaryArtwork: z.enum(["poster", "backdrop"]).optional(),
     createdAt: z.string(),
     updatedAt: z.string(),
   }),

@@ -160,25 +160,34 @@ export function switchLayout(
     layout,
     templateId: paletteId,
   });
-  const carried = carryEditedTextContent(
-    next,
-    current,
-    layoutDefaults(movie, activity, current.layoutId, paletteId),
+  const currentDefaults = layoutDefaults(
+    movie,
+    activity,
+    current.layoutId,
+    paletteId,
   );
+  const carried = carryEditedTextContent(next, current, currentDefaults);
 
   const textOverride = overriddenTextColor(current, palette);
   const accentOverride = overriddenAccentColor(current, palette);
+  const currentDefaultBackground = current.layoutId
+    ? (currentDefaults.find(
+        (document) => document.layoutId === current.layoutId,
+      )?.canvas.backgroundColor ?? palette.bg)
+    : palette.bg;
   const backgroundOverride =
-    current.canvas.backgroundColor !== palette.bg
+    current.canvas.backgroundColor !== currentDefaultBackground
       ? current.canvas.backgroundColor
       : null;
+  const canvas = {
+    ...carried.canvas,
+    backgroundColor: backgroundOverride ?? carried.canvas.backgroundColor,
+  };
+  if (backgroundOverride) delete canvas.backgroundGradient;
 
   return {
     ...carried,
-    canvas: {
-      ...carried.canvas,
-      backgroundColor: backgroundOverride ?? carried.canvas.backgroundColor,
-    },
+    canvas,
     elements: carried.elements.map((element) => {
       if (
         textOverride &&

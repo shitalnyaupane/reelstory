@@ -130,6 +130,88 @@ describe("story export plans", () => {
   });
 });
 
+describe("editorial layout export plans", () => {
+  function halfAndHalfDocument(): StoryDocument {
+    return StoryDocumentSchema.parse({
+      version: "1.0.0",
+      id: "doc-half-and-half",
+      templateId: "film-stock",
+      layoutId: "half-and-half",
+      title: "Half and Half Export",
+      canvas: {
+        width: 1080,
+        height: 1920,
+        aspectRatio: "9:16",
+        backgroundColor: "#F3EBDD",
+        safeZones: { top: 269, bottom: 340, left: 65, right: 65 },
+      },
+      elements: [
+        {
+          id: "el-poster",
+          type: "poster",
+          rect: {
+            x: 0,
+            y: 0,
+            width: 1080,
+            height: 960,
+            rotation: 0,
+            zIndex: 1,
+          },
+          style: { fit: "cover" },
+          content: posterData,
+          metadata: { borderless: true },
+        },
+        {
+          id: "el-title",
+          type: "text",
+          rect: {
+            x: 100,
+            y: 1050,
+            width: 880,
+            height: 140,
+            rotation: 0,
+            zIndex: 3,
+          },
+          style: { fill: "#1C1A17", fontSize: 64 },
+          content: "Half and Half Export",
+        },
+      ],
+      metadata: {
+        primaryArtwork: "poster",
+        createdAt: "2026-12-04T00:00:00.000Z",
+        updatedAt: "2026-12-04T00:00:00.000Z",
+      },
+    });
+  }
+
+  it("exports the paper background without the poster layer", () => {
+    const document = halfAndHalfDocument();
+    const plan = createStoryExportPlan(document, { mode: "background" });
+    const svg = renderStoryDocumentToSvg(document, {
+      renderMode: plan.renderMode,
+    });
+
+    expect(plan.width).toBe(1080);
+    expect(plan.height).toBe(1920);
+    expect(svg).toContain("#F3EBDD");
+    expect(svg).not.toContain('id="el-poster"');
+    expect(svg).not.toContain('id="el-backdrop"');
+    expect(svg).toContain('id="el-title"');
+  });
+
+  it("crops a full-width poster sticker to the poster bounds", () => {
+    const plan = createStoryExportPlan(halfAndHalfDocument(), {
+      mode: "poster-sticker",
+    });
+
+    expect(plan.renderMode).toBe("poster-only");
+    expect(plan.transparent).toBe(true);
+    expect(plan.crop).toEqual({ x: 0, y: 0, width: 1080, height: 1008 });
+    expect(plan.width).toBe(1080);
+    expect(plan.height).toBe(1008);
+  });
+});
+
 describe("story image inlining", () => {
   it("deduplicates image URLs and reports failed loads", async () => {
     const document = fixtureDocument();
