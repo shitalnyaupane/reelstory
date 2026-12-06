@@ -100,6 +100,7 @@ function textElement(
   rect: StoryElement["rect"],
   style: StoryElement["style"],
   content: string,
+  metadata?: StoryElement["metadata"],
 ): StoryElement {
   return {
     id,
@@ -107,12 +108,20 @@ function textElement(
     rect,
     style,
     content,
+    ...(metadata ? { metadata } : {}),
   };
+}
+
+function primaryArtworkFor(layout: CinematicLayoutId): "poster" | "backdrop" {
+  return layout === "poster" || layout === "review-card"
+    ? "backdrop"
+    : "poster";
 }
 
 function backdropElement(
   movie: Movie,
   palette: CinematicPalette,
+  scrim: "bottom" | "both" | "none" = "bottom",
 ): StoryElement {
   const backdropUrl = movieBackdropUrl(movie, "preview") ?? "";
   return {
@@ -126,40 +135,57 @@ function backdropElement(
       rotation: 0,
       zIndex: 0,
     },
-    style: { fill: backdropUrl ? "#000000" : "transparent" },
+    style: { fill: backdropUrl ? "#000000" : palette.background },
     content: backdropUrl,
     metadata: {
       backdropPath: movie.backdropPath ?? null,
-      scrim: backdropUrl ? "bottom" : "none",
+      scrim: backdropUrl ? scrim : "none",
     },
   };
+}
+
+interface PosterOptions {
+  fit?: "cover" | "contain";
+  borderRadius?: number;
+  borderless?: boolean;
+  subtle?: boolean;
 }
 
 function posterElement(
   movie: Movie,
   rect: StoryElement["rect"],
-  borderRadius: number,
+  options: PosterOptions = {},
 ): StoryElement {
+  const fit = options.fit ?? "contain";
+  const borderless = options.borderless === true;
+  const subtle = options.subtle === true;
+
   return {
     id: "el-poster",
     type: "poster",
     rect: { ...rect, rotation: 0, zIndex: 2 },
-    style: {
-      borderRadius,
-      fit: "contain",
-      stroke: "rgba(255,255,255,0.14)",
-      strokeWidth: 2,
-      shadowColor: "rgba(0,0,0,0.65)",
-      shadowBlur: 55,
-      shadowOffsetY: 22,
-    },
+    style: borderless
+      ? {
+          borderRadius: 0,
+          fit,
+        }
+      : {
+          borderRadius: options.borderRadius ?? 0,
+          fit,
+          stroke: subtle ? "rgba(23,25,29,0.18)" : "rgba(255,255,255,0.14)",
+          strokeWidth: 2,
+          shadowColor: subtle ? "rgba(0,0,0,0.28)" : "rgba(0,0,0,0.65)",
+          shadowBlur: subtle ? 28 : 55,
+          shadowOffsetY: subtle ? 10 : 22,
+        },
     content: moviePosterUrl(movie, "preview") ?? "",
     metadata: {
       movieTitle: movie.title,
       releaseYear: movie.releaseYear ?? undefined,
       director: movie.director ?? "",
       posterPath: movie.posterPath ?? null,
-      fit: "contain",
+      fit,
+      ...(borderless ? { borderless: true } : {}),
     },
   };
 }
@@ -226,6 +252,19 @@ function metaLine(movie: Movie): string {
     .join(" • ");
 }
 
+function editorialMeta(movie: Movie): string {
+  return [movie.director, movie.releaseYear].filter(Boolean).join(", ");
+}
+
+function reviewerName(activity: FilmActivity): string {
+  const match = activity.source?.match(/@([A-Za-z0-9_.-]+)/);
+  return match?.[1] ?? "you";
+}
+
+function reviewerAttribution(activity: FilmActivity): string {
+  return `by ${reviewerName(activity)}`;
+}
+
 function buildPosterLayout(
   movie: Movie,
   activity: FilmActivity,
@@ -233,7 +272,7 @@ function buildPosterLayout(
   titleText: string,
 ): StoryElement[] {
   const elements: StoryElement[] = [
-    backdropElement(movie, palette),
+    backdropElement(movie, palette, "both"),
     textElement(
       "el-date-header",
       { x: 65, y: 300, width: 950, height: 34, rotation: 0, zIndex: 1 },
@@ -250,7 +289,7 @@ function buildPosterLayout(
     posterElement(
       movie,
       { x: 260, y: 370, width: 560, height: 840, rotation: 0, zIndex: 2 },
-      18,
+      { borderRadius: 18 },
     ),
     textElement(
       "el-title",
@@ -264,6 +303,7 @@ function buildPosterLayout(
         lineHeight: 1.05,
       },
       titleText,
+      { lineHeightRatio: 1.05, autoFit: true, maxLines: 2 },
     ),
     textElement(
       "el-meta",
@@ -301,7 +341,7 @@ function buildPosterLayout(
         letterSpacing: "0.24em",
         textAlign: "center",
       },
-      "REVIEWED BY YOU",
+      `REVIEWED BY ${reviewerName(activity).toUpperCase()}`,
     ),
     textElement(
       "el-footer",
@@ -329,106 +369,87 @@ function buildSideReviewLayout(
   reviewText: string,
 ): StoryElement[] {
   const elements: StoryElement[] = [
-    backdropElement(movie, palette),
-    cardElement(
-      "el-card",
-      { x: 80, y: 290, width: 920, height: 1160, rotation: 0, zIndex: 1 },
-      palette,
-      30,
+    posterElement(
+      movie,
+      { x: 315, y: 300, width: 450, height: 675, rotation: 0, zIndex: 2 },
+      { borderRadius: 4, subtle: true },
     ),
-    textElement(
-      "el-date-header",
-      { x: 130, y: 344, width: 420, height: 26, rotation: 0, zIndex: 3 },
-      {
-        fill: palette.metaAccent,
-        fontFamily: monoFont,
-        fontSize: 19,
-        letterSpacing: "0.24em",
-      },
-      `REVIEW • ${formatDate(activity)}`,
+    dividerElement(
+      "el-divider",
+      { x: 120, y: 1000, width: 840, height: 1, rotation: 0, zIndex: 2 },
+      palette,
     ),
     textElement(
       "el-title",
-      { x: 130, y: 388, width: 360, height: 170, rotation: 0, zIndex: 3 },
+      { x: 120, y: 1080, width: 840, height: 120, rotation: 0, zIndex: 3 },
       {
         fill: palette.ink,
         fontFamily: displayFont,
-        fontSize: 54,
+        fontSize: 52,
         fontWeight: "600",
         lineHeight: 1.05,
       },
       titleText,
+      { lineHeightRatio: 1.05, autoFit: true, maxLines: 2 },
     ),
     textElement(
       "el-meta",
-      { x: 130, y: 570, width: 360, height: 62, rotation: 0, zIndex: 3 },
+      { x: 120, y: 1210, width: 840, height: 30, rotation: 0, zIndex: 3 },
+      {
+        fill: palette.muted,
+        fontFamily: monoFont,
+        fontSize: 19,
+        letterSpacing: "0.06em",
+      },
+      editorialMeta(movie),
+    ),
+    textElement(
+      "el-review",
+      { x: 120, y: 1255, width: 840, height: 280, rotation: 0, zIndex: 3 },
       {
         fill: palette.ink,
-        opacity: 0.72,
-        fontFamily: monoFont,
-        fontSize: 18,
-        letterSpacing: "0.12em",
-        lineHeight: 1.4,
+        fontFamily: displayFont,
+        fontStyle: "italic",
+        fontSize: 34,
+        lineHeight: 1.42,
       },
-      [movie.director?.toUpperCase(), movie.releaseYear]
-        .filter(Boolean)
-        .join(" • "),
+      reviewText,
+      { lineHeightRatio: 1.42, autoFit: true },
+    ),
+    textElement(
+      "el-reviewer",
+      { x: 120, y: 1545, width: 840, height: 26, rotation: 0, zIndex: 3 },
+      {
+        fill: palette.metaAccent,
+        fontFamily: monoFont,
+        fontSize: 17,
+        letterSpacing: "0.08em",
+      },
+      reviewerAttribution(activity),
     ),
   ];
 
   const stars = starsElement(
     activity,
-    { x: 130, y: 650, width: 300, height: 30, rotation: 0, zIndex: 3 },
+    { x: 120, y: 1030, width: 300, height: 32, rotation: 0, zIndex: 3 },
     palette.accent,
-    26,
+    28,
     10,
   );
   if (stars) elements.push(stars);
 
   elements.push(
     textElement(
-      "el-reviewer",
-      { x: 130, y: 712, width: 300, height: 24, rotation: 0, zIndex: 3 },
+      "el-date-header",
+      { x: 580, y: 1030, width: 380, height: 32, rotation: 0, zIndex: 3 },
       {
-        fill: palette.muted,
+        fill: palette.metaAccent,
         fontFamily: monoFont,
-        fontSize: 16,
-        letterSpacing: "0.18em",
+        fontSize: 18,
+        letterSpacing: "0.22em",
+        textAlign: "right",
       },
-      "REVIEWED BY YOU",
-    ),
-    posterElement(
-      movie,
-      { x: 540, y: 380, width: 340, height: 510, rotation: 0, zIndex: 2 },
-      12,
-    ),
-    dividerElement(
-      "el-divider",
-      { x: 130, y: 980, width: 800, height: 1, rotation: 0, zIndex: 2 },
-      palette,
-    ),
-    textElement(
-      "el-review",
-      { x: 130, y: 1010, width: 800, height: 330, rotation: 0, zIndex: 3 },
-      {
-        fill: palette.ink,
-        fontFamily: displayFont,
-        fontStyle: "italic",
-        fontSize: 38,
-        lineHeight: 1.45,
-      },
-      reviewText,
-    ),
-    textElement(
-      "el-footer",
-      { x: 130, y: 1370, width: 800, height: 24, rotation: 0, zIndex: 3 },
-      {
-        fill: palette.muted,
-        fontFamily: monoFont,
-        fontSize: 15,
-        letterSpacing: "0.3em",
-      },
-      "REELSTORY",
+      `REVIEW • ${formatDate(activity)}`,
     ),
   );
 
@@ -443,96 +464,87 @@ function buildHalfAndHalfLayout(
   reviewText: string,
 ): StoryElement[] {
   const elements: StoryElement[] = [
-    {
-      ...backdropElement(movie, palette),
-      rect: {
-        x: 0,
-        y: 0,
-        width: STORY_CANVAS.width,
-        height: 780,
-        rotation: 0,
-        zIndex: 0,
-      },
-    },
-    cardElement(
-      "el-card",
-      { x: 70, y: 680, width: 940, height: 800, rotation: 0, zIndex: 1 },
-      palette,
-      30,
-    ),
     posterElement(
       movie,
-      { x: 400, y: 150, width: 280, height: 420, rotation: 0, zIndex: 2 },
-      12,
+      { x: 0, y: 0, width: 1080, height: 960, rotation: 0, zIndex: 1 },
+      { fit: "cover", borderless: true },
     ),
   ];
 
   const stars = starsElement(
     activity,
-    { x: 130, y: 740, width: 300, height: 30, rotation: 0, zIndex: 3 },
+    { x: 100, y: 1000, width: 300, height: 34, rotation: 0, zIndex: 3 },
     palette.accent,
-    28,
-    10,
+    30,
+    12,
   );
   if (stars) elements.push(stars);
 
   elements.push(
     textElement(
-      "el-title",
-      { x: 130, y: 790, width: 820, height: 140, rotation: 0, zIndex: 3 },
-      {
-        fill: palette.ink,
-        fontFamily: displayFont,
-        fontSize: 62,
-        fontWeight: "600",
-        lineHeight: 1.05,
-      },
-      titleText,
-    ),
-    textElement(
-      "el-meta",
-      { x: 130, y: 930, width: 820, height: 28, rotation: 0, zIndex: 3 },
+      "el-date-header",
+      { x: 600, y: 1000, width: 380, height: 34, rotation: 0, zIndex: 3 },
       {
         fill: palette.metaAccent,
         fontFamily: monoFont,
         fontSize: 19,
-        letterSpacing: "0.16em",
+        letterSpacing: "0.22em",
+        textAlign: "right",
       },
-      metaLine(movie),
+      `REVIEW • ${formatDate(activity)}`,
+    ),
+    textElement(
+      "el-title",
+      { x: 100, y: 1050, width: 880, height: 140, rotation: 0, zIndex: 3 },
+      {
+        fill: palette.ink,
+        fontFamily: displayFont,
+        fontSize: 64,
+        fontWeight: "700",
+        lineHeight: 1.02,
+      },
+      titleText,
+      {
+        uppercase: true,
+        lineHeightRatio: 1.02,
+        autoFit: true,
+        maxLines: 2,
+      },
+    ),
+    textElement(
+      "el-meta",
+      { x: 100, y: 1200, width: 880, height: 30, rotation: 0, zIndex: 3 },
+      {
+        fill: palette.muted,
+        fontFamily: monoFont,
+        fontSize: 19,
+        letterSpacing: "0.06em",
+      },
+      editorialMeta(movie),
     ),
     textElement(
       "el-review",
-      { x: 130, y: 990, width: 820, height: 340, rotation: 0, zIndex: 3 },
+      { x: 100, y: 1250, width: 880, height: 285, rotation: 0, zIndex: 3 },
       {
         fill: palette.ink,
         fontFamily: displayFont,
         fontStyle: "italic",
         fontSize: 36,
-        lineHeight: 1.45,
+        lineHeight: 1.42,
       },
       reviewText,
+      { lineHeightRatio: 1.42, autoFit: true },
     ),
     textElement(
       "el-reviewer",
-      { x: 130, y: 1280, width: 820, height: 26, rotation: 0, zIndex: 3 },
+      { x: 100, y: 1545, width: 880, height: 26, rotation: 0, zIndex: 3 },
       {
         fill: palette.metaAccent,
         fontFamily: monoFont,
         fontSize: 17,
-        letterSpacing: "0.2em",
+        letterSpacing: "0.08em",
       },
-      "BY YOU",
-    ),
-    textElement(
-      "el-footer",
-      { x: 130, y: 1350, width: 820, height: 24, rotation: 0, zIndex: 3 },
-      {
-        fill: palette.muted,
-        fontFamily: monoFont,
-        fontSize: 15,
-        letterSpacing: "0.3em",
-      },
-      "REELSTORY",
+      reviewerAttribution(activity),
     ),
   );
 
@@ -547,11 +559,11 @@ function buildReviewCardLayout(
   reviewText: string,
 ): StoryElement[] {
   const elements: StoryElement[] = [
-    backdropElement(movie, palette),
+    backdropElement(movie, palette, "bottom"),
     posterElement(
       movie,
       { x: 430, y: 300, width: 220, height: 330, rotation: 0, zIndex: 2 },
-      10,
+      { borderRadius: 10 },
     ),
     cardElement(
       "el-card",
@@ -571,6 +583,7 @@ function buildReviewCardLayout(
         lineHeight: 1.05,
       },
       titleText,
+      { lineHeightRatio: 1.05, autoFit: true, maxLines: 2 },
     ),
   ];
 
@@ -591,7 +604,7 @@ function buildReviewCardLayout(
     ),
     textElement(
       "el-review",
-      { x: 150, y: 780, width: 780, height: 420, rotation: 0, zIndex: 4 },
+      { x: 150, y: 780, width: 780, height: 390, rotation: 0, zIndex: 4 },
       {
         fill: palette.ink,
         fontFamily: bodyFont,
@@ -600,6 +613,7 @@ function buildReviewCardLayout(
         textAlign: "center",
       },
       reviewText,
+      { lineHeightRatio: 1.55, autoFit: true },
     ),
     textElement(
       "el-date-header",
@@ -612,7 +626,7 @@ function buildReviewCardLayout(
         letterSpacing: "0.22em",
         textAlign: "center",
       },
-      `REVIEWED BY YOU • ${formatDate(activity)}`,
+      `REVIEWED BY ${reviewerName(activity).toUpperCase()} • ${formatDate(activity)}`,
     ),
     textElement(
       "el-footer",
@@ -640,6 +654,8 @@ export function buildCinematicDocument(
   const palette = resolvePalette(movie, options.templateId ?? "noir");
   const titleText = options.customTitle || movie.title;
   const reviewText = options.customReview || activity.reviewText || "";
+  const paperCanvas =
+    options.layout === "side-review" || options.layout === "half-and-half";
 
   const builders: Record<CinematicLayoutId, () => StoryElement[]> = {
     poster: () => buildPosterLayout(movie, activity, palette, titleText),
@@ -661,14 +677,15 @@ export function buildCinematicDocument(
       width: STORY_CANVAS.width,
       height: STORY_CANVAS.height,
       aspectRatio: "9:16",
-      backgroundColor: palette.background,
-      backgroundGradient: palette.gradient,
+      backgroundColor: paperCanvas ? palette.paper : palette.background,
+      backgroundGradient: paperCanvas ? undefined : palette.gradient,
       safeZones: { ...STORY_SAFE_ZONES },
     },
     elements: builders[options.layout](),
     metadata: {
       movieId: movie.id,
       activityId: activity.id,
+      primaryArtwork: primaryArtworkFor(options.layout),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     },

@@ -18,28 +18,28 @@ interface TemplateGalleryViewProps {
 function LayoutThumb({ layout }: { layout: StoryLayoutPreset }) {
   if (layout.id === 'side-review') {
     return (
-      <div className="relative h-full w-full bg-[#111311] p-4">
-        <div className="flex h-full items-center justify-center rounded-sm bg-[#F3EBDD] p-2">
-          <div className="mr-2 flex-1 space-y-1">
-            <span className="block h-1 w-8 bg-[#A63D25]" />
-            <span className="block h-2 w-14 bg-[#1C1A17]" />
-            <span className="block h-1 w-10 bg-[#6F675C]" />
-            <span className="mt-3 block h-8 w-full bg-[#1C1A17]/15" />
-          </div>
-          <span className="block h-24 w-14 bg-[#2B3230]" />
-        </div>
+      <div className="flex h-full w-full flex-col items-center bg-[#F3EBDD] px-8 pt-8">
+        <span className="block h-32 w-20 border border-[#1C1A17]/15 bg-[#2B3230] shadow-sm" />
+        <span className="mt-6 block h-1 w-10 bg-[#A63D25]" />
+        <span className="mt-2 block h-2 w-24 bg-[#1C1A17]" />
+        <span className="mt-2 block h-1 w-16 bg-[#6F675C]" />
+        <span className="mt-4 block h-1 w-full bg-[#1C1A17]/20" />
+        <span className="mt-1 block h-1 w-full bg-[#1C1A17]/20" />
+        <span className="mt-1 block h-1 w-2/3 bg-[#1C1A17]/20" />
       </div>
     );
   }
 
   if (layout.id === 'half-and-half') {
     return (
-      <div className="relative h-full w-full bg-[#111311]">
-        <span className="block h-1/2 w-full bg-[#2B3230]" />
-        <div className="absolute inset-x-2 bottom-4 top-[42%] rounded-sm bg-[#F3EBDD] p-3">
-          <span className="block h-1.5 w-10 bg-[#A63D25]" />
-          <span className="mt-1 block h-2 w-20 bg-[#1C1A17]" />
+      <div className="flex h-full w-full flex-col bg-[#F3EBDD]">
+        <span className="block h-[52%] w-full bg-[#2B3230]" />
+        <div className="flex-1 px-3 pt-3">
+          <span className="block h-1 w-8 bg-[#A63D25]" />
+          <span className="mt-2 block h-2 w-20 bg-[#1C1A17]" />
+          <span className="mt-1 block h-1 w-12 bg-[#6F675C]" />
           <span className="mt-3 block h-1 w-full bg-[#1C1A17]/20" />
+          <span className="mt-1 block h-1 w-full bg-[#1C1A17]/20" />
           <span className="mt-1 block h-1 w-3/4 bg-[#1C1A17]/20" />
         </div>
       </div>
@@ -109,8 +109,8 @@ export function TemplateGalleryView({
             Cinematic compositions
           </h2>
           <p className="mt-1 text-sm text-muted">
-            Four arrangements built for backdrop and poster layers. Poster
-            artwork stays a separate, unflattened layer.
+            Four compositions built around a poster, a backdrop, or both.
+            Artwork stays a separate, unflattened layer.
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

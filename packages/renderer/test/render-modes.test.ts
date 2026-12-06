@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import sharp from "sharp";
 import { buildSingleFilmDocument } from "../../templates/src";
 import { cinematicLayoutIds } from "@reelstory/ui-tokens";
-import type { StoryDocument } from "@reelstory/validation";
+import type { StoryDocument, StoryElement } from "@reelstory/validation";
 import { renderStoryDocumentToSvg } from "../src";
 import { buildFontFaceCss } from "../src/fonts";
 import { legacyFixtures, posterDataUri } from "./fixtures/legacy-fixtures";
@@ -78,6 +78,89 @@ describe("story render modes", () => {
     expect(svg).toContain('id="el-backdrop"');
     expect(svg).toContain('preserveAspectRatio="xMidYMid slice"');
     expect(svg).toContain("backdrop-scrim-el-backdrop");
+  });
+
+  it("renders top and combined backdrop scrims", () => {
+    const doc = withBackdrop(fixtureDocument());
+    const withScrim = (scrim: string): StoryDocument => ({
+      ...doc,
+      elements: doc.elements.map((element) =>
+        element.type === "backdrop"
+          ? { ...element, metadata: { ...element.metadata, scrim } }
+          : element,
+      ),
+    });
+
+    const both = renderStoryDocumentToSvg(withScrim("both"));
+    expect(both).toContain("backdrop-scrim-el-backdrop");
+    expect(both).toContain("backdrop-scrim-top-el-backdrop");
+
+    const top = renderStoryDocumentToSvg(withScrim("top"));
+    expect(top).toContain("backdrop-scrim-top-el-backdrop");
+    expect(top).not.toContain('fill="url(#backdrop-scrim-el-backdrop)"');
+  });
+
+  it("applies uppercase, line-height ratio, and auto-fit metadata", () => {
+    const doc = buildSingleFilmDocument(
+      legacyFixtures[0]!.movie,
+      legacyFixtures[0]!.activity,
+      {
+        layout: "half-and-half",
+        templateId: "film-stock",
+        customTitle: "Past Lives",
+      },
+    );
+    const longReview =
+      "A quiet, aching masterpiece about the lives we leave behind and the invisible threads that keep pulling us back toward the people we almost became.";
+    const adjusted: StoryDocument = {
+      ...doc,
+      elements: doc.elements.map((element) => {
+        if (element.id === "el-review") {
+          return {
+            ...element,
+            content: longReview,
+            rect: { ...element.rect, height: 120 },
+          };
+        }
+        return element;
+      }),
+    };
+
+    const svg = renderStoryDocumentToSvg(adjusted);
+    expect(svg).toContain("PAST LIVES");
+
+    const fontSize = Number(
+      svg.match(/<text\s+id="el-review"[\s\S]*?font-size="(\d+)"/)?.[1],
+    );
+    expect(fontSize).toBeGreaterThan(0);
+    expect(fontSize).toBeLessThan(36);
+  });
+
+  it("uses authored line-height ratios without changing legacy text", () => {
+    const doc = fixtureDocument();
+    const element: StoryElement = {
+      id: "el-line-test",
+      type: "text",
+      rect: { x: 100, y: 100, width: 400, height: 320, rotation: 0, zIndex: 1 },
+      style: { fontSize: 40 },
+      content: "one two three four five six seven eight nine ten",
+      metadata: { lineHeightRatio: 2, maxCharsPerLine: 6 },
+    };
+
+    const withRatio = renderStoryDocumentToSvg({
+      ...doc,
+      elements: [...doc.elements, element],
+    });
+    expect(withRatio).toContain('dy="80"');
+
+    const legacy = renderStoryDocumentToSvg({
+      ...doc,
+      elements: [
+        ...doc.elements,
+        { ...element, metadata: { maxCharsPerLine: 6 } },
+      ],
+    });
+    expect(legacy).toContain('dy="50"');
   });
 
   it("uses contain for new poster elements and keeps legacy slice", () => {
@@ -173,17 +256,26 @@ describe("story render modes", () => {
         transparentBackground: true,
       });
 
-      expect(complete).toContain('id="el-backdrop"');
+      const primaryArtwork = doc.metadata.primaryArtwork;
+      expect(primaryArtwork).toBeDefined();
       expect(complete).toContain('id="el-poster"');
-      expect(background).toContain('id="el-backdrop"');
       expect(background).not.toContain('id="el-poster"');
+
+      if (primaryArtwork === "backdrop") {
+        expect(complete).toContain('id="el-backdrop"');
+        expect(background).toContain('id="el-backdrop"');
+      } else {
+        expect(complete).not.toContain('id="el-backdrop"');
+        expect(background).not.toContain('id="el-backdrop"');
+      }
+
       expect(posterOnly).not.toContain('id="el-backdrop"');
       expect(posterOnly).not.toContain('id="el-title"');
       expect(posterOnly).not.toContain('filter="url(#story-shadow)"');
       expect(posterOnly).not.toContain('filter="url(#film-grain)"');
 
       const { data, info } = await rgba(posterOnly, 1080, 1920);
-      expect(alphaAt(data, info, 0, 0)).toBe(0);
+      expect(alphaAt(data, info, 0, 1919)).toBe(0);
       expect(
         alphaAt(
           data,

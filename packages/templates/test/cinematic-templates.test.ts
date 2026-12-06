@@ -38,6 +38,14 @@ const activity: FilmActivity = {
   source: "letterboxd_csv",
 };
 
+const primaryArtworkByLayout: Record<CinematicLayoutId, "poster" | "backdrop"> =
+  {
+    poster: "backdrop",
+    "side-review": "poster",
+    "half-and-half": "poster",
+    "review-card": "backdrop",
+  };
+
 function missingArtworkMovie(): Movie {
   return {
     ...movie,
@@ -49,7 +57,9 @@ function missingArtworkMovie(): Movie {
 
 describe("cinematic templates", () => {
   for (const layout of cinematicLayoutIds) {
-    it(`builds a valid ${layout} document with backdrop and poster layers`, () => {
+    const primaryArtwork = primaryArtworkByLayout[layout];
+
+    it(`builds a valid ${layout} document with the ${primaryArtwork} as primary artwork`, () => {
       const document = StoryDocumentSchema.parse(
         buildSingleFilmDocument(movie, activity, {
           layout,
@@ -58,6 +68,7 @@ describe("cinematic templates", () => {
       );
 
       expect(document.layoutId).toBe(layout);
+      expect(document.metadata.primaryArtwork).toBe(primaryArtwork);
       expect(document.canvas.width).toBe(1080);
       expect(document.canvas.height).toBe(1920);
       expect(document.canvas.safeZones).toEqual(STORY_SAFE_ZONES);
@@ -69,11 +80,33 @@ describe("cinematic templates", () => {
         (element) => element.type === "poster",
       );
 
-      expect(backdrop?.content).toContain("/w1280/backdrop.jpg");
-      expect(backdrop?.metadata?.backdropPath).toBe("/backdrop.jpg");
       expect(poster?.content).toContain("/w780/poster.jpg");
       expect(poster?.metadata?.posterPath).toBe("/poster.jpg");
-      expect(poster?.style.fit).toBe("contain");
+
+      if (primaryArtwork === "backdrop") {
+        expect(backdrop?.content).toContain("/w1280/backdrop.jpg");
+        expect(backdrop?.metadata?.backdropPath).toBe("/backdrop.jpg");
+        expect(backdrop?.rect).toMatchObject({
+          x: 0,
+          y: 0,
+          width: 1080,
+          height: 1920,
+        });
+      } else {
+        expect(backdrop).toBeUndefined();
+      }
+
+      if (layout === "half-and-half") {
+        expect(poster?.rect).toMatchObject({
+          x: 0,
+          y: 0,
+          width: 1080,
+          height: 960,
+        });
+        expect(poster?.style.fit).toBe("cover");
+      } else {
+        expect(poster?.style.fit).toBe("contain");
+      }
     });
 
     it(`keeps ${layout} text inside the approved safe zones`, () => {
@@ -112,12 +145,115 @@ describe("cinematic templates", () => {
         (element) => element.type === "poster",
       );
 
-      expect(backdrop?.content).toBe("");
-      expect(backdrop?.metadata?.scrim).toBe("none");
+      if (primaryArtwork === "backdrop") {
+        expect(backdrop?.content).toBe("");
+        expect(backdrop?.metadata?.scrim).toBe("none");
+      } else {
+        expect(backdrop).toBeUndefined();
+      }
+
       expect(poster?.content).toBe("");
       expect(poster?.metadata?.movieTitle).toBe(movie.title);
     });
   }
+
+  it("uses paper backgrounds for the editorial poster layouts", () => {
+    for (const layout of ["side-review", "half-and-half"] as const) {
+      const document = buildSingleFilmDocument(movie, activity, {
+        layout,
+        templateId: "film-stock",
+      });
+
+      expect(document.canvas.backgroundColor).toBe("#F3EBDD");
+      expect(document.canvas.backgroundGradient).toBeUndefined();
+    }
+
+    const poster = buildSingleFilmDocument(movie, activity, {
+      layout: "poster",
+      templateId: "film-stock",
+    });
+    expect(poster.canvas.backgroundColor).toBe("#1C1A17");
+  });
+
+  it("centers the side review poster with visible side margins", () => {
+    const document = buildSingleFilmDocument(movie, activity, {
+      layout: "side-review",
+      templateId: "film-stock",
+    });
+    const poster = document.elements.find(
+      (element) => element.type === "poster",
+    );
+    const divider = document.elements.find(
+      (element) => element.id === "el-divider",
+    );
+
+    expect(poster?.rect.x).toBeGreaterThan(0);
+    expect(poster?.rect.x).toBe(
+      document.canvas.width - (poster?.rect.x ?? 0) - (poster?.rect.width ?? 0),
+    );
+    expect((poster?.rect.y ?? 0) + (poster?.rect.height ?? 0)).toBeLessThan(
+      divider?.rect.y ?? 0,
+    );
+  });
+
+  it("uses the editorial director, year line format", () => {
+    const document = buildSingleFilmDocument(movie, activity, {
+      layout: "half-and-half",
+      templateId: "film-stock",
+    });
+
+    expect(
+      document.elements.find((element) => element.id === "el-meta")?.content,
+    ).toBe("Justine Triet, 2023");
+  });
+
+  it("attributes editorial layouts to the Letterboxd handle when present", () => {
+    const handleActivity: FilmActivity = {
+      ...activity,
+      source: "@elextr (Letterboxd RSS)",
+    };
+
+    for (const layout of ["side-review", "half-and-half"] as const) {
+      const document = buildSingleFilmDocument(movie, handleActivity, {
+        layout,
+        templateId: "film-stock",
+      });
+      expect(
+        document.elements.find((element) => element.id === "el-reviewer")
+          ?.content,
+      ).toBe("by elextr");
+    }
+  });
+
+  it("falls back to by you when no Letterboxd handle is available", () => {
+    const document = buildSingleFilmDocument(movie, activity, {
+      layout: "half-and-half",
+      templateId: "film-stock",
+    });
+
+    expect(
+      document.elements.find((element) => element.id === "el-reviewer")
+        ?.content,
+    ).toBe("by you");
+  });
+
+  it("asks the renderer to fit long reviews and uppercase the half-and-half title", () => {
+    const document = buildSingleFilmDocument(movie, activity, {
+      layout: "half-and-half",
+      templateId: "film-stock",
+    });
+    const title = document.elements.find(
+      (element) => element.id === "el-title",
+    );
+    const review = document.elements.find(
+      (element) => element.id === "el-review",
+    );
+
+    expect(title?.metadata?.uppercase).toBe(true);
+    expect(title?.metadata?.autoFit).toBe(true);
+    expect(review?.metadata?.autoFit).toBe(true);
+    expect(review?.metadata?.lineHeightRatio).toBeGreaterThan(1);
+  });
 
   it("uses the requested palette for canvas and accents", () => {
     const document = buildSingleFilmDocument(movie, activity, {
@@ -141,6 +277,7 @@ describe("cinematic templates", () => {
     });
 
     expect(document.layoutId).toBeUndefined();
+    expect(document.metadata.primaryArtwork).toBeUndefined();
     expect(document.canvas.safeZones).toEqual({
       top: 250,
       bottom: 250,

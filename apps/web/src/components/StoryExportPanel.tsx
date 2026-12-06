@@ -3,7 +3,11 @@
 import { useState } from "react";
 import type { StickerFormat, StoryExportMode } from "@reelstory/export";
 import type { StoryDocument } from "@reelstory/validation";
-import { downloadStoryExport, hasPosterImage } from "@/lib/export-story";
+import {
+  downloadStoryExport,
+  hasPosterImage,
+  hasPrimaryArtwork,
+} from "@/lib/export-story";
 
 interface StoryExportPanelProps {
   document: StoryDocument;
@@ -29,6 +33,8 @@ export function StoryExportPanel({ document }: StoryExportPanelProps) {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const posterAvailable = hasPosterImage(document);
+  const primaryArtwork = document.metadata?.primaryArtwork;
+  const artworkAvailable = hasPrimaryArtwork(document);
 
   const runExport = async (mode: StoryExportMode) => {
     setBusyMode(mode);
@@ -88,6 +94,14 @@ export function StoryExportPanel({ document }: StoryExportPanelProps) {
         <p className="mt-2 text-xs text-muted">
           Poster sticker is unavailable because this film has no poster image.
           Complete story and background exports still work.
+        </p>
+      )}
+
+      {!artworkAvailable && (
+        <p className="mt-2 text-xs text-muted">
+          {primaryArtwork === "backdrop"
+            ? "No backdrop image is available, so this story uses the palette background."
+            : "No poster image is available, so the poster area shows a typographic placeholder."}
         </p>
       )}
 
