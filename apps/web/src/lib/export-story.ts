@@ -38,13 +38,11 @@ export function hasPosterImage(document: StoryDocument): boolean {
 
 export function hasPrimaryArtwork(document: StoryDocument): boolean {
   const primaryArtwork = document.metadata?.primaryArtwork;
-  const types: Array<"poster" | "backdrop"> = primaryArtwork
-    ? [primaryArtwork]
-    : ["poster", "backdrop"];
 
   return document.elements.some(
     (element) =>
-      types.includes(element.type as "poster" | "backdrop") &&
+      (element.type === "poster" || element.type === "backdrop") &&
+      (!primaryArtwork || element.type === primaryArtwork) &&
       Boolean(element.content),
   );
 }
