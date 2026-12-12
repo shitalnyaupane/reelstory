@@ -21,6 +21,19 @@ import type { SingleFilmLayout } from '@reelstory/templates';
 import { MovieSchema, type Movie, type FilmActivity, type TmdbMovie } from '@reelstory/validation';
 import { TmdbClient } from '@reelstory/movie-providers';
 import { Film, Database, Grid2X2, Check } from 'lucide-react';
+import {
+  STUDIO_REVIEW_MAX_LENGTH,
+  addMovieToLibrary,
+  commitStudioReview,
+  editStudioReview,
+  filmKey,
+  openStudioReview,
+  reviewForFilm,
+  saveReviewForMovie,
+  selectStudioFilmAfterTmdbAdd,
+  applyReview,
+  type StudioReviewState,
+} from '@/lib/story-studio';
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState('home');
@@ -79,6 +92,11 @@ export default function HomePage() {
     }
   );
 
+  const [studioReview, setStudioReview] = useState<StudioReviewState>(() =>
+    openStudioReview(selectedFilm)
+  );
+  const [studioFocusRequest, setStudioFocusRequest] = useState(0);
+
   useEffect(() => {
     async function loadStored() {
       try {
@@ -96,7 +114,9 @@ export default function HomePage() {
           if (latestAct) {
             const correspondingMovie = storedMovies.find((m) => m.id === latestAct.movieId);
             if (correspondingMovie) {
-              setSelectedFilm({ movie: correspondingMovie, activity: latestAct });
+              const film = { movie: correspondingMovie, activity: latestAct };
+              setSelectedFilm(film);
+              setStudioReview(openStudioReview(film));
             }
           }
         } else {
@@ -113,8 +133,61 @@ export default function HomePage() {
     loadStored();
   }, [storage]);
 
+  const flushStudioReview = () => {
+    if (studioReview.draft === studioReview.preview) return;
+    const nextFilm = applyReview(selectedFilm, studioReview.draft);
+    const nextActivities = saveReviewForMovie(activities, nextFilm);
+    setActivities(nextActivities);
+    void storage.saveActivities(nextActivities);
+    setStudioReview((state) => commitStudioReview(state));
+  };
+
+  const selectStudioFilm = (film: FilmWithActivity) => {
+    flushStudioReview();
+    setSelectedFilm(film);
+    setStudioReview(openStudioReview(film));
+  };
+
+  useEffect(() => {
+    if (studioReview.draft === studioReview.preview) return;
+    const timer = window.setTimeout(() => {
+      const committed = commitStudioReview(studioReview);
+      setStudioReview(committed);
+      const nextFilm = applyReview(selectedFilm, committed.preview);
+      setSelectedFilm(nextFilm);
+      const nextActivities = saveReviewForMovie(activities, nextFilm);
+      setActivities(nextActivities);
+      void storage.saveActivities(nextActivities);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [studioReview, selectedFilm, activities, storage]);
+
+  useEffect(() => {
+    if (studioFocusRequest === 0 || activeTab !== 'home' || generatorMode !== 'single') return;
+    const section = document.getElementById('story-studio');
+    const field = document.getElementById('studio-review');
+    const reduceMotion =
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    section?.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
+    field?.focus({ preventScroll: true });
+  }, [studioFocusRequest, activeTab, generatorMode]);
+
+  const previewFilm = useMemo<FilmWithActivity>(() => {
+    if (
+      generatorMode !== 'single' ||
+      studioReview.filmKey !== filmKey(selectedFilm) ||
+      studioReview.preview === reviewForFilm(selectedFilm)
+    ) {
+      return selectedFilm;
+    }
+    return applyReview(selectedFilm, studioReview.preview);
+  }, [generatorMode, selectedFilm, studioReview]);
+
   const handleCreateStory = (item: FilmWithActivity) => {
-    setSelectedFilm(item);
+    selectStudioFilm(item);
     setGeneratorMode('single');
     setOpenedProject(null);
     setActiveTab('create');
@@ -140,7 +213,9 @@ export default function HomePage() {
     if (mergedActivities[0]) {
       const topMovie = mergedMovies.find((m) => m.id === mergedActivities[0]?.movieId);
       if (topMovie) {
-        setSelectedFilm({ movie: topMovie, activity: mergedActivities[0] });
+        const film = { movie: topMovie, activity: mergedActivities[0] };
+        setSelectedFilm(film);
+        setStudioReview(openStudioReview(film));
       }
     }
 
@@ -149,14 +224,25 @@ export default function HomePage() {
   };
 
   const handleAddTmdbMovie = async (tmdbMovie: TmdbMovie) => {
-    if (movies.some((movie) => movie.tmdbId === tmdbMovie.tmdbId)) return;
-
     const client = new TmdbClient();
     const movie = MovieSchema.parse(client.toMovieRecord(tmdbMovie, crypto.randomUUID()));
-    const updatedMovies = [movie, ...movies];
-    await storage.saveMovies(updatedMovies);
-    setMovies(updatedMovies);
-    setStatusMessage(`Added "${movie.title}" to your local library.`);
+    const library = addMovieToLibrary(movies, movie);
+
+    if (library.added) {
+      await storage.saveMovies(library.movies);
+      setMovies(library.movies);
+    }
+
+    const selection = selectStudioFilmAfterTmdbAdd(
+      library.movies,
+      movie,
+      activities
+    );
+    selectStudioFilm(selection.film);
+    setGeneratorMode(selection.mode);
+    setActiveTab('home');
+    setStudioFocusRequest((request) => request + 1);
+    setStatusMessage(`Loaded "${selection.film.movie.title}" into Story Studio.`);
     setTimeout(() => setStatusMessage(null), 3500);
   };
 
@@ -294,8 +380,9 @@ export default function HomePage() {
               )}
 
               <section
+                id="story-studio"
                 aria-labelledby="story-studio-heading"
-                className="w-full bg-surface/50 border border-line rounded-lg p-6 sm:p-8 flex flex-col lg:flex-row gap-10 items-center justify-between"
+                className="w-full scroll-mt-6 bg-surface/50 border border-line rounded-lg p-6 sm:p-8 flex flex-col lg:flex-row gap-10 items-center justify-between"
               >
                 <div className="flex-1 flex flex-col gap-6 w-full">
                   <div>
@@ -338,19 +425,9 @@ export default function HomePage() {
                     </h2>
                     <p className="text-muted text-sm mt-0.5">
                       {generatorMode === 'single'
-                        ? 'Select a layout and color template for this film story card.'
+                        ? 'Pick a layout and color template, then write your review.'
                         : '2 × 2 poster grid composition featuring your 4 chosen films.'}
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpenedProject(null);
-                        setActiveTab('create');
-                      }}
-                      className="mt-4 min-h-11 border border-accent px-4 text-sm font-medium text-accent hover:bg-accent/10"
-                    >
-                      Edit this story
-                    </button>
                   </div>
 
                   {generatorMode === 'single' && (
@@ -363,7 +440,10 @@ export default function HomePage() {
                           <button
                             key={variant.id}
                             type="button"
-                            onClick={() => setSingleLayout(variant.id as SingleFilmLayout)}
+                            onClick={() => {
+                              flushStudioReview();
+                              setSingleLayout(variant.id as SingleFilmLayout);
+                            }}
                             className={`py-2 px-3 rounded-md border text-xs font-medium transition-all text-center ${
                               singleLayout === variant.id
                                 ? 'bg-surface border-accent text-accent font-semibold shadow-sm'
@@ -405,17 +485,57 @@ export default function HomePage() {
                           key={template.id}
                           template={template}
                           isSelected={selectedTemplate.id === template.id}
-                          onSelect={(tmpl) => setSelectedTemplate(tmpl)}
+                          onSelect={(tmpl) => {
+                            flushStudioReview();
+                            setSelectedTemplate(tmpl);
+                          }}
                         />
                       ))}
                     </div>
                   </div>
+
+                  {generatorMode === 'single' && (
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <label
+                          htmlFor="studio-review"
+                          className="text-xs font-mono uppercase text-muted tracking-wider"
+                        >
+                          Your Review
+                        </label>
+                        <span aria-hidden="true" className="font-mono text-[11px] text-muted">
+                          {studioReview.draft.length}/{STUDIO_REVIEW_MAX_LENGTH}
+                        </span>
+                      </div>
+                      <textarea
+                        id="studio-review"
+                        name="studio-review"
+                        value={studioReview.draft}
+                        maxLength={STUDIO_REVIEW_MAX_LENGTH}
+                        rows={4}
+                        onChange={(event) =>
+                          setStudioReview((state) =>
+                            editStudioReview(state, event.target.value)
+                          )
+                        }
+                        placeholder="What stayed with you?"
+                        className="min-h-24 resize-y rounded-sm border border-line bg-bg px-3 py-2 text-sm text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      />
+                      <span className="sr-only" aria-live="polite">
+                        {STUDIO_REVIEW_MAX_LENGTH - studioReview.draft.length === 0
+                          ? `Review limit reached: ${STUDIO_REVIEW_MAX_LENGTH} characters.`
+                          : STUDIO_REVIEW_MAX_LENGTH - studioReview.draft.length <= 40
+                            ? `${STUDIO_REVIEW_MAX_LENGTH - studioReview.draft.length} characters remaining.`
+                            : ''}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="shrink-0 w-full lg:w-auto flex justify-center">
                   <StoryCardPreview
                     mode={generatorMode}
-                    singleFilm={selectedFilm}
+                    singleFilm={previewFilm}
                     topFourFilms={topFourFilms}
                     topFourTitle={topFourTitle}
                     singleLayout={singleLayout}
