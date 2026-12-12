@@ -305,4 +305,46 @@ describe("cinematic templates", () => {
       document.elements.find((element) => element.id === "el-review")?.content,
     ).toBe("A custom review body.");
   });
+
+  for (const layout of ["spotlight", "cinematic", "minimal"] as const) {
+    it(`emits el-backdrop first for ${layout} when the film has a backdrop`, () => {
+      const withPath = buildSingleFilmDocument(movie, activity, {
+        layout,
+        templateId: "noir",
+      });
+      expect(withPath.elements[0]?.id).toBe("el-backdrop");
+      expect(withPath.elements[0]?.type).toBe("backdrop");
+      expect(withPath.elements[0]?.rect.zIndex).toBe(0);
+      expect(withPath.elements[0]?.content).toContain("/w1280/backdrop.jpg");
+      expect(withPath.elements[0]?.metadata?.scrim).toBe("both");
+
+      const withUrlOnly = buildSingleFilmDocument(
+        {
+          ...movie,
+          backdropPath: null,
+          backdropUrl: "https://example.com/custom-backdrop.jpg",
+        },
+        activity,
+        { layout, templateId: "noir" },
+      );
+      expect(withUrlOnly.elements[0]?.id).toBe("el-backdrop");
+      expect(withUrlOnly.elements[0]?.content).toBe(
+        "https://example.com/custom-backdrop.jpg",
+      );
+      expect(withUrlOnly.elements[0]?.metadata?.scrim).toBe("both");
+    });
+
+    it(`emits no backdrop for ${layout} when the film has no backdrop`, () => {
+      const withoutBackdrop = buildSingleFilmDocument(
+        missingArtworkMovie(),
+        activity,
+        { layout, templateId: "noir" },
+      );
+      expect(
+        withoutBackdrop.elements.find(
+          (element) => element.type === "backdrop",
+        ),
+      ).toBeUndefined();
+    });
+  }
 });
