@@ -118,12 +118,15 @@ function primaryArtworkFor(layout: CinematicLayoutId): "poster" | "backdrop" {
     : "poster";
 }
 
-function backdropElement(
+export function backdropElement(
   movie: Movie,
-  palette: CinematicPalette,
+  paletteOrBg: Pick<CinematicPalette, "background"> | string,
   scrim: "bottom" | "both" | "none" = "bottom",
+  height: number = STORY_CANVAS.height,
 ): StoryElement {
   const backdropUrl = movieBackdropUrl(movie, "preview") ?? "";
+  const background =
+    typeof paletteOrBg === "string" ? paletteOrBg : paletteOrBg.background;
   return {
     id: "el-backdrop",
     type: "backdrop",
@@ -131,11 +134,11 @@ function backdropElement(
       x: 0,
       y: 0,
       width: STORY_CANVAS.width,
-      height: STORY_CANVAS.height,
+      height,
       rotation: 0,
       zIndex: 0,
     },
-    style: { fill: backdropUrl ? "#000000" : palette.background },
+    style: { fill: backdropUrl ? "#000000" : background },
     content: backdropUrl,
     metadata: {
       backdropPath: movie.backdropPath ?? null,

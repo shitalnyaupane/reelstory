@@ -4,11 +4,12 @@ import type {
   StoryDocument,
   StoryElement,
 } from "@reelstory/validation";
+import { movieBackdropUrl } from "@reelstory/movie-providers";
 import {
   isCinematicLayoutId,
   type CinematicLayoutId,
 } from "@reelstory/ui-tokens";
-import { buildCinematicDocument } from "./cinematic-templates";
+import { backdropElement, buildCinematicDocument } from "./cinematic-templates";
 import { computePosterGlowPalette } from "./poster-glow";
 
 export type SingleFilmLayout =
@@ -66,6 +67,13 @@ export function buildSingleFilmDocument(
   const titleText = options.customTitle || movie.title;
   const reviewText = options.customReview || activity.reviewText;
   const elements: StoryElement[] = [];
+
+  if (
+    (layout === "spotlight" || layout === "cinematic" || layout === "minimal") &&
+    movieBackdropUrl(movie, "preview")
+  ) {
+    elements.push(backdropElement(movie, bg, "both", canvasHeight));
+  }
 
   if (layout === "cinematic") {
     const posterWidth = Math.round(canvasWidth * 0.72);

@@ -18,7 +18,6 @@ import {
   type HistoryState,
 } from '@/lib/story-editor-history';
 import {
-  applyPalette,
   switchLayout,
   updateElement,
 } from '@/lib/story-editor-document';
@@ -84,6 +83,27 @@ function createDocument(props: StoryEditorProps): StoryDocument {
   });
 }
 
+const editorLayouts = storyLayouts.filter((layout) => layout.id !== 'review');
+
+function inferSingleLayout(
+  document: StoryDocument,
+  fallback: SingleFilmLayout
+): SingleFilmLayout {
+  if (document.layoutId) return document.layoutId as SingleFilmLayout;
+  if (document.id.includes('-spotlight-')) return 'spotlight';
+  if (document.id.includes('-cinematic-')) return 'cinematic';
+  if (document.id.includes('-minimal-')) return 'minimal';
+
+  const hasDateHeader = document.elements.some((element) => element.id === 'el-date-header');
+  const hasMeta = document.elements.some((element) => element.id === 'el-meta');
+  const hasStars = document.elements.some((element) => element.id === 'el-stars');
+  const hasReview = document.elements.some((element) => element.id === 'el-review');
+  if (hasDateHeader && hasStars && !hasMeta) return 'minimal';
+  if (!hasDateHeader && !hasStars && !hasReview) return 'cinematic';
+  if (hasDateHeader && hasMeta) return 'spotlight';
+  return fallback;
+}
+
 function getElementLabel(element: StoryElement): string {
   if (element.id.includes('reviewer')) return 'Reviewer label';
   if (element.id.includes('review')) return 'Review';
@@ -114,27 +134,14 @@ export function StoryEditor(props: StoryEditorProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [projectId, setProjectId] = useState(props.initialProject?.id ?? initialDocument.id);
   const document = history.present;
-  const isCinematic = Boolean(document.layoutId);
+  const activeLayout = inferSingleLayout(document, props.singleLayout);
   const svg = useMemo(() => renderStoryDocumentToSvg(document), [document]);
-  const selectedTemplate =
-    Object.values(storyTemplates).find((template) => template.id === document.templateId) ??
-    storyTemplates.noir!;
-  const textColor =
-    document.elements.find((element) => element.id === 'el-title')?.style.fill ??
-    document.elements.find((element) => element.type === 'text')?.style.fill ??
-    selectedTemplate.text;
-  const accentColor =
-    document.elements.find((element) => element.type === 'rating_stars')?.style.fill ??
-    document.elements.find((element) => element.type === 'date_badge')?.style.fill ??
-    selectedTemplate.accent;
   const editableElements = document.elements.filter(
     (element) =>
       element.type === 'text' ||
       element.type === 'date_badge' ||
       element.type === 'footer_mark'
   );
-  const posterElements = document.elements.filter((element) => element.type === 'poster');
-  const isMultiPoster = posterElements.length > 1;
 
   useEffect(() => {
     let active = true;
@@ -164,140 +171,16 @@ export function StoryEditor(props: StoryEditorProps) {
     setErrorMessage(null);
   };
 
-  const handleTemplateSelect = (nextTemplateId: string) => {
-    const nextDocument = applyPalette(
-      document,
-      props.film.movie,
-      props.film.activity,
-      nextTemplateId
-    );
-    if (nextDocument === document) return;
-    updateDocument(nextDocument, 'template');
-  };
-
   const handleLayoutSelect = (nextLayout: SingleFilmLayout) => {
     if (props.mode !== 'single') return;
+    if (activeLayout === nextLayout) return;
     const nextDocument = switchLayout(
       document,
       props.film.movie,
       props.film.activity,
       nextLayout
     );
-    updateDocument(nextDocument, 'layout');
-  };
-
-  const handleColorChange = (kind: 'background' | 'text' | 'accent', color: string) => {
-    if (kind === 'background') {
-      const canvas = { ...document.canvas, backgroundColor: color };
-      delete canvas.backgroundGradient;
-      updateDocument(
-        {
-          ...document,
-          canvas,
-          metadata: { ...document.metadata, updatedAt: new Date().toISOString() },
-        },
-        kind
-      );
-      return;
-    }
-
-    const nextDocument: StoryDocument = {
-      ...document,
-      elements: document.elements.map((element) => {
-        const shouldChange =
-          kind === 'text'
-            ? element.type === 'text' || element.type === 'footer_mark'
-            : element.type === 'rating_stars' || element.type === 'date_badge';
-        return shouldChange
-          ? { ...element, style: { ...element.style, fill: color } }
-          : element;
-      }),
-      metadata: { ...document.metadata, updatedAt: new Date().toISOString() },
-    };
-    updateDocument(nextDocument, kind);
-  };
-
-  const handleArrangement = (arrangement: 'left' | 'center' | 'right' | 'grid' | 'row') => {
-    const posters = document.elements.filter((element) => element.type === 'poster');
-    const nextElements = document.elements.map((element) => {
-      if (element.type !== 'poster') return element;
-
-      const posterIndex = posters.findIndex((poster) => poster.id === element.id);
-      if (!isMultiPoster) {
-        const x =
-          arrangement === 'left'
-            ? 90
-            : arrangement === 'right'
-              ? document.canvas.width - element.rect.width - 90
-              : Math.round((document.canvas.width - element.rect.width) / 2);
-        return { ...element, rect: { ...element.rect, x } };
-      }
-
-      const slot = Number(element.metadata?.slotIndex ?? posterIndex);
-      if (arrangement === 'row') {
-        const posterWidth = 210;
-        const posterHeight = 294;
-        const gap = 18;
-        const startX = Math.round(
-          (document.canvas.width - (posterWidth * 4 + gap * 3)) / 2
-        );
-        return {
-          ...element,
-          rect: {
-            ...element.rect,
-            x: startX + slot * (posterWidth + gap),
-            y: 680,
-            width: posterWidth,
-            height: posterHeight,
-          },
-        };
-      }
-
-      const posterWidth = 430;
-      const posterHeight = 580;
-      const column = slot % 2;
-      const row = Math.floor(slot / 2);
-      return {
-        ...element,
-        rect: {
-          ...element.rect,
-          x: Math.round((document.canvas.width - (posterWidth * 2 + 40)) / 2) +
-            column * (posterWidth + 40),
-          y: 360 + row * (posterHeight + 50),
-          width: posterWidth,
-          height: posterHeight,
-        },
-      };
-    });
-
-    const adjustedElements =
-      isMultiPoster
-        ? nextElements.map((element) => {
-            if (element.type !== 'text' || !element.id.includes('label')) return element;
-            const poster = nextElements.find(
-              (candidate) => candidate.type === 'poster' && candidate.id.endsWith(element.id.slice(-1))
-            );
-            if (!poster) return element;
-            return {
-              ...element,
-              rect: {
-                ...element.rect,
-                x: poster.rect.x,
-                y: poster.rect.y + poster.rect.height + 14,
-                width: poster.rect.width,
-              },
-            };
-          })
-        : nextElements;
-
-    updateDocument(
-      {
-        ...document,
-        elements: adjustedElements,
-        metadata: { ...document.metadata, updatedAt: new Date().toISOString() },
-      },
-      'arrangement'
-    );
+    updateDocument(nextDocument, `layout-${nextLayout}-${Date.now()}`);
   };
 
   const handleSave = async () => {
@@ -408,16 +291,13 @@ export function StoryEditor(props: StoryEditorProps) {
         <aside className="flex min-w-0 flex-col gap-5">
           {props.mode === 'single' && (
             <section className="border-b border-line pb-5">
-              <h2 className="font-display text-2xl text-text">Composition</h2>
+              <h2 className="font-display text-2xl text-text">Layout</h2>
               <p className="mt-1 text-sm text-muted">
-                Switch layouts without retyping your title, review, or labels.
+                Switch layouts without retyping your title or review.
               </p>
               <div className="mt-4 grid grid-cols-2 gap-2">
-                {storyLayouts.map((layout) => {
-                  const selected = isCinematic
-                    ? document.layoutId === layout.id
-                    : !layout.cinematic && !isCinematic &&
-                      props.singleLayout === layout.id;
+                {editorLayouts.map((layout) => {
+                  const selected = activeLayout === layout.id;
                   return (
                     <button
                       type="button"
@@ -435,123 +315,6 @@ export function StoryEditor(props: StoryEditorProps) {
                     </button>
                   );
                 })}
-              </div>
-            </section>
-          )}
-
-          <section className="border-b border-line pb-5">
-            <h2 className="font-display text-2xl text-text">Templates</h2>
-            <p className="mt-1 text-sm text-muted">
-              Change the palette without replacing your story content.
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              {Object.values(storyTemplates).map((template) => (
-                <button
-                  type="button"
-                  key={template.id}
-                  onClick={() => handleTemplateSelect(template.id)}
-                  aria-pressed={document.templateId === template.id}
-                  className={`min-h-[76px] border p-3 text-left transition-colors ${
-                    document.templateId === template.id
-                      ? 'border-accent bg-surface'
-                      : 'border-line hover:border-muted'
-                  }`}
-                >
-                  <span className="flex gap-2" aria-hidden="true">
-                    {[template.bg, template.text, template.accent].map((color) => (
-                      <span
-                        key={color}
-                        className="h-4 w-4 rounded-full border border-white/20"
-                        style={{ backgroundColor: color }}
-                      />
-                    ))}
-                  </span>
-                  <span className="mt-2 block text-sm font-medium text-text">
-                    {template.name}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="border-b border-line pb-5">
-            <h2 className="font-display text-2xl text-text">Canvas</h2>
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <label className="flex min-h-11 items-center justify-between gap-2 border border-line px-3 text-sm text-text">
-                Background
-                <input
-                  id="canvas-background-color"
-                  name="canvas-background-color"
-                  type="color"
-                  aria-label="Background color"
-                  value={document.canvas.backgroundColor}
-                  onChange={(event) => handleColorChange('background', event.target.value)}
-                  className="h-8 w-10 cursor-pointer border-0 bg-transparent p-0"
-                />
-              </label>
-              <label className="flex min-h-11 items-center justify-between gap-2 border border-line px-3 text-sm text-text">
-                Text
-                <input
-                  id="canvas-text-color"
-                  name="canvas-text-color"
-                  type="color"
-                  aria-label="Text color"
-                  value={textColor}
-                  onChange={(event) => handleColorChange('text', event.target.value)}
-                  className="h-8 w-10 cursor-pointer border-0 bg-transparent p-0"
-                />
-              </label>
-              <label className="flex min-h-11 items-center justify-between gap-2 border border-line px-3 text-sm text-text">
-                Accent
-                <input
-                  id="canvas-accent-color"
-                  name="canvas-accent-color"
-                  type="color"
-                  aria-label="Accent color"
-                  value={accentColor}
-                  onChange={(event) => handleColorChange('accent', event.target.value)}
-                  className="h-8 w-10 cursor-pointer border-0 bg-transparent p-0"
-                />
-              </label>
-            </div>
-          </section>
-
-          {!isCinematic && (
-            <section className="border-b border-line pb-5">
-              <h2 className="font-display text-2xl text-text">Poster arrangement</h2>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {!isMultiPoster ? (
-                  ([
-                    ['left', 'Left'],
-                    ['center', 'Center'],
-                    ['right', 'Right'],
-                  ] as const).map(([value, label]) => (
-                    <button
-                      type="button"
-                      key={value}
-                      onClick={() => handleArrangement(value)}
-                      disabled={posterElements.length === 0}
-                      className="min-h-11 border border-line px-4 text-sm text-text hover:border-accent disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {label}
-                    </button>
-                  ))
-                ) : (
-                  ([
-                    ['grid', '2 × 2 grid'],
-                    ['row', 'Film strip'],
-                  ] as const).map(([value, label]) => (
-                    <button
-                      type="button"
-                      key={value}
-                      onClick={() => handleArrangement(value)}
-                      disabled={posterElements.length === 0}
-                      className="min-h-11 border border-line px-4 text-sm text-text hover:border-accent disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {label}
-                    </button>
-                  ))
-                )}
               </div>
             </section>
           )}

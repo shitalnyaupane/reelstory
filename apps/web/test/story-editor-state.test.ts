@@ -6,7 +6,6 @@ import {
   type HistoryState,
 } from "../src/lib/story-editor-history";
 import {
-  applyPalette,
   switchLayout,
   updateElement,
 } from "../src/lib/story-editor-document";
@@ -119,7 +118,7 @@ describe("layout switching", () => {
     const next = switchLayout(document, movie, activity, "side-review");
 
     expect(next.layoutId).toBe("side-review");
-    expect(next.templateId).toBe("noir");
+    expect(next.templateId).toBe("film-stock");
     expect(
       next.elements.find((element) => element.id === "el-title")?.content,
     ).toBe("Past Lives, Again");
@@ -128,47 +127,79 @@ describe("layout switching", () => {
     ).toBe("My own words about this film.");
   });
 
-  it("keeps a custom accent color across a layout change", () => {
-    let document = initialDocument();
-    document = {
-      ...document,
-      elements: document.elements.map((element) =>
-        element.type === "rating_stars"
-          ? { ...element, style: { ...element.style, fill: "#FF3366" } }
-          : element,
-      ),
-    };
-
-    const next = switchLayout(document, movie, activity, "review-card");
-    expect(
-      next.elements.find((element) => element.type === "rating_stars")?.style
-        .fill,
-    ).toBe("#FF3366");
-  });
-
-  it("keeps the palette when changing layout", () => {
+  it("uses each layout's default palette when changing layout", () => {
     const document = buildSingleFilmDocument(movie, activity, {
       layout: "poster",
       templateId: "midnight",
     });
-    const next = switchLayout(document, movie, activity, "half-and-half");
+    const halfAndHalf = switchLayout(document, movie, activity, "half-and-half");
 
-    expect(next.templateId).toBe("midnight");
-    expect(next.canvas.backgroundColor).toBe("#E9EFF8");
+    expect(halfAndHalf.templateId).toBe("film-stock");
+    expect(halfAndHalf.canvas.backgroundColor).toBe("#F3EBDD");
+
+    const spotlight = switchLayout(halfAndHalf, movie, activity, "spotlight");
+    expect(spotlight.templateId).toBe("noir");
+    expect(spotlight.canvas.backgroundColor).toBe("#0A0A0C");
   });
 
-  it("carries a deliberate background override into a new layout", () => {
-    const document = buildSingleFilmDocument(movie, activity, {
-      layout: "poster",
+  it("preserves title, review, and backdrop across all seven layouts", () => {
+    const backdropMovie: Movie = {
+      ...movie,
+      backdropPath: "/past-lives-backdrop.jpg",
+    };
+    const allSeven = [
+      "poster",
+      "side-review",
+      "half-and-half",
+      "review-card",
+      "spotlight",
+      "cinematic",
+      "minimal",
+    ] as const;
+
+    let current = buildSingleFilmDocument(backdropMovie, activity, {
+      layout: "spotlight",
       templateId: "noir",
     });
-    const custom: StoryDocument = {
-      ...document,
-      canvas: { ...document.canvas, backgroundColor: "#123456" },
-    };
+    current = updateElement(current, "el-title", { content: "Custom Title" });
+    current = updateElement(current, "el-review", { content: "Custom Review" });
 
-    const next = switchLayout(custom, movie, activity, "half-and-half");
-    expect(next.canvas.backgroundColor).toBe("#123456");
+    for (const layout of allSeven) {
+      const switched = switchLayout(current, backdropMovie, activity, layout);
+      expect(
+        switched.elements.find((element) => element.id === "el-title")?.content,
+      ).toBe("Custom Title");
+
+      if (
+        layout === "side-review" ||
+        layout === "half-and-half" ||
+        layout === "review-card" ||
+        layout === "spotlight"
+      ) {
+        expect(
+          switched.elements.find((element) => element.id === "el-review")
+            ?.content,
+        ).toBe("Custom Review");
+      }
+
+      const backdrop = switched.elements.find(
+        (element) => element.id === "el-backdrop",
+      );
+      if (layout === "side-review" || layout === "half-and-half") {
+        expect(backdrop).toBeUndefined();
+      } else {
+        expect(backdrop?.content).toContain("/w1280/past-lives-backdrop.jpg");
+      }
+
+      if (
+        layout === "side-review" ||
+        layout === "half-and-half" ||
+        layout === "review-card" ||
+        layout === "spotlight"
+      ) {
+        current = switched;
+      }
+    }
   });
 
   it("restores each layout's own eyebrow and meta when they were not edited", () => {
@@ -236,46 +267,6 @@ describe("layout switching", () => {
 
     expect(halfAndHalf.canvas.backgroundColor).toBe("#F3EBDD");
     expect(sideReview.canvas.backgroundColor).toBe("#F3EBDD");
-  });
-});
-
-describe("palette switching", () => {
-  it("rebuilds a cinematic document without losing edited text", () => {
-    let document = buildSingleFilmDocument(movie, activity, {
-      layout: "review-card",
-      templateId: "noir",
-    });
-    document = updateElement(document, "el-review", {
-      content: "Edited review survives palette changes.",
-    });
-
-    const next = applyPalette(document, movie, activity, "film-stock");
-
-    expect(next.templateId).toBe("film-stock");
-    expect(
-      next.elements.find((element) => element.id === "el-review")?.content,
-    ).toBe("Edited review survives palette changes.");
-    expect(
-      next.elements.find((element) => element.id === "el-card")?.style.fill,
-    ).toBe("#F3EBDD");
-    expect(
-      next.elements.find((element) => element.type === "rating_stars")?.style
-        .fill,
-    ).toBe("#A63D25");
-  });
-
-  it("keeps the legacy color mapping for legacy documents", () => {
-    const document = buildSingleFilmDocument(movie, activity, {
-      layout: "spotlight",
-      templateId: "noir",
-    });
-    const next = applyPalette(document, movie, activity, "midnight");
-
-    expect(next.layoutId).toBeUndefined();
-    expect(next.canvas.backgroundColor).toBe("#0D1524");
-    expect(
-      next.elements.find((element) => element.type === "text")?.style.fill,
-    ).toBe("#E8EEF8");
   });
 });
 
