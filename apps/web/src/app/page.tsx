@@ -10,13 +10,11 @@ import { StoryCardPreview } from '@/components/StoryCardPreview';
 import { ImportModal } from '@/components/ImportModal';
 import { LibraryView } from '@/components/LibraryView';
 import { TopFourPickerModal } from '@/components/TopFourPickerModal';
-import { StoryEditor } from '@/components/StoryEditor';
 import { TemplateGalleryView } from '@/components/TemplateGalleryView';
-import { SavedProjectsView } from '@/components/SavedProjectsView';
 import { TmdbAttribution } from '@/components/TmdbAttribution';
 import { mockRecentWatches, type FilmWithActivity } from '@/data/mockFilms';
 import { storyLayouts, storyTemplates, type TemplatePreset } from '@reelstory/ui-tokens';
-import { IndexedDbStorageAdapter, type StoryProject } from '@reelstory/storage';
+import { IndexedDbStorageAdapter } from '@reelstory/storage';
 import type { SingleFilmLayout } from '@reelstory/templates';
 import { MovieSchema, type Movie, type FilmActivity, type TmdbMovie } from '@reelstory/validation';
 import { TmdbClient } from '@reelstory/movie-providers';
@@ -40,8 +38,6 @@ export default function HomePage() {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isTopFourModalOpen, setIsTopFourModalOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [storageReady, setStorageReady] = useState(false);
-  const [openedProject, setOpenedProject] = useState<StoryProject | null>(null);
 
   const [generatorMode, setGeneratorMode] = useState<'single' | 'top4'>('single');
   const [singleLayout, setSingleLayout] = useState<SingleFilmLayout>('poster');
@@ -58,38 +54,11 @@ export default function HomePage() {
   );
 
   const [selectedFilm, setSelectedFilm] = useState<FilmWithActivity>(
-    mockRecentWatches[0] || {
-      movie: {
-        id: 'film-1',
-        title: 'Past Lives',
-        releaseYear: 2023,
-        posterUrl: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=800&q=80',
-        genres: [],
-      },
-      activity: {
-        id: 'act-1',
-        movieId: 'film-1',
-        type: 'watch',
-        loggedDate: '2026-11-28',
-        rating: 5.0,
-        isRewatch: false,
-        like: true,
-        tags: [],
-        source: 'letterboxd_rss',
-      },
-    }
+    mockRecentWatches[0]!
   );
 
   const [selectedTemplate, setSelectedTemplate] = useState<TemplatePreset>(
-    storyTemplates.noir || {
-      id: 'noir',
-      name: 'Noir',
-      bestFor: 'Default, any poster',
-      bg: '#0A0A0C',
-      text: '#F2EFE8',
-      accent: '#E6A94B',
-      canvas: { width: 1080, height: 1920, aspectRatio: '9:16' },
-    }
+    storyTemplates.noir!
   );
 
   const [studioReview, setStudioReview] = useState<StudioReviewState>(() =>
@@ -101,7 +70,6 @@ export default function HomePage() {
     async function loadStored() {
       try {
         await storage.init();
-        setStorageReady(true);
         const storedMovies = await storage.getMovies();
         const storedActivities = await storage.getActivities();
 
@@ -126,12 +94,16 @@ export default function HomePage() {
           await storage.saveActivities(seedActivities);
         }
       } catch (err) {
-        setStorageReady(true);
         console.warn('Storage initialization fallback:', err);
       }
     }
     loadStored();
   }, [storage]);
+
+  const showStatus = (message: string, duration = 3500) => {
+    setStatusMessage(message);
+    setTimeout(() => setStatusMessage(null), duration);
+  };
 
   const flushStudioReview = () => {
     if (studioReview.draft === studioReview.preview) return;
@@ -189,10 +161,9 @@ export default function HomePage() {
   const handleCreateStory = (item: FilmWithActivity) => {
     selectStudioFilm(item);
     setGeneratorMode('single');
-    setOpenedProject(null);
-    setActiveTab('create');
-    setStatusMessage(`Loaded "${item.movie.title}" into story studio.`);
-    setTimeout(() => setStatusMessage(null), 3500);
+    setActiveTab('home');
+    setStudioFocusRequest((request) => request + 1);
+    showStatus(`Loaded "${item.movie.title}" into story studio.`);
   };
 
   const handleImportComplete = async (
@@ -219,8 +190,7 @@ export default function HomePage() {
       }
     }
 
-    setStatusMessage(`Library updated: +${summary.newCount} activities from ${summary.source}`);
-    setTimeout(() => setStatusMessage(null), 4000);
+    showStatus(`Library updated: +${summary.newCount} activities from ${summary.source}`, 4000);
   };
 
   const handleAddTmdbMovie = async (tmdbMovie: TmdbMovie) => {
@@ -242,8 +212,7 @@ export default function HomePage() {
     setGeneratorMode(selection.mode);
     setActiveTab('home');
     setStudioFocusRequest((request) => request + 1);
-    setStatusMessage(`Loaded "${selection.film.movie.title}" into Story Studio.`);
-    setTimeout(() => setStatusMessage(null), 3500);
+    showStatus(`Loaded "${selection.film.movie.title}" into Story Studio.`);
   };
 
   const recentWatchesList: FilmWithActivity[] = useMemo(() => {
@@ -285,31 +254,14 @@ export default function HomePage() {
               onAddTmdbMovie={handleAddTmdbMovie}
               onOpenImport={() => setIsImportModalOpen(true)}
             />
-          ) : activeTab === 'create' ? (
-            <StoryEditor
-              key={`${openedProject?.id ?? selectedFilm.activity.id}-${openedProject?.updatedAt ?? selectedTemplate.id}`}
-              film={selectedFilm}
-              mode={generatorMode}
-              topFourFilms={topFourFilms}
-              topFourTitle={topFourTitle}
-              singleLayout={singleLayout}
-              templateId={selectedTemplate.id}
-              storage={storage}
-              storageReady={storageReady}
-              initialProject={openedProject}
-              onBack={() => {
-                setOpenedProject(null);
-                setActiveTab('home');
-              }}
-            />
           ) : activeTab === 'templates' ? (
             <TemplateGalleryView
               selectedTemplateId={selectedTemplate.id}
               selectedLayoutId={singleLayout}
               onSelect={(template) => {
                 setSelectedTemplate(template);
-                setOpenedProject(null);
-                setActiveTab('create');
+                setActiveTab('home');
+                setStudioFocusRequest((request) => request + 1);
               }}
               onSelectLayout={(layout) => {
                 setSingleLayout(layout.id as SingleFilmLayout);
@@ -317,18 +269,8 @@ export default function HomePage() {
                   (template) => template.id === layout.defaultPaletteId
                 );
                 if (palette) setSelectedTemplate(palette);
-                setOpenedProject(null);
-                setActiveTab('create');
-              }}
-              onBack={() => setActiveTab('home')}
-            />
-          ) : activeTab === 'projects' ? (
-            <SavedProjectsView
-              storage={storage}
-              storageReady={storageReady}
-              onOpen={(project) => {
-                setOpenedProject(project);
-                setActiveTab('create');
+                setActiveTab('home');
+                setStudioFocusRequest((request) => request + 1);
               }}
               onBack={() => setActiveTab('home')}
             />
@@ -600,8 +542,7 @@ export default function HomePage() {
         onSave={(updated, title) => {
           setTopFourFilms(updated);
           setTopFourTitle(title);
-          setStatusMessage('Top Four films updated.');
-          setTimeout(() => setStatusMessage(null), 3000);
+          showStatus('Top Four films updated.', 3000);
         }}
       />
     </div>

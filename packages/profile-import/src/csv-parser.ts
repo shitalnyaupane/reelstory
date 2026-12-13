@@ -8,7 +8,7 @@ export interface CsvImportResult {
   filesProcessed: string[];
 }
 
-export function parseCsvRows(csvText: string): Record<string, string>[] {
+function parseCsvRows(csvText: string): Record<string, string>[] {
   const lines: string[][] = [];
   let currentField = '';
   let currentRow: string[] = [];

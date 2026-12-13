@@ -14,7 +14,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@reelstory/core": "workspace:*",
     "@reelstory/ui-tokens": "workspace:*",
     "@reelstory/validation": "workspace:*"
   },

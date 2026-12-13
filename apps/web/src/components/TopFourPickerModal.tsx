@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import type { Movie } from '@reelstory/validation';
-import { X, Check, Star, RefreshCw } from 'lucide-react';
+import { X, Check, RefreshCw } from 'lucide-react';
 import { moviePosterUrl } from '@reelstory/movie-providers';
 
 interface TopFourPickerModalProps {

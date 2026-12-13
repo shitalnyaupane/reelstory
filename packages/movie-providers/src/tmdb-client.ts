@@ -17,7 +17,7 @@ interface TmdbGatewayErrorBody {
   };
 }
 
-export class TmdbGatewayError extends Error {
+class TmdbGatewayError extends Error {
   readonly status: number;
   readonly code: string;
   readonly retryAfterSeconds?: number;

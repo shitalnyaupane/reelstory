@@ -122,7 +122,7 @@ function prepareExportDocument(document: StoryDocument): {
   };
 }
 
-export async function createStoryExport(
+async function createStoryExport(
   document: StoryDocument,
   options: ExportStoryOptions,
 ): Promise<ExportStoryResult> {

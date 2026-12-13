@@ -1,4 +1,3 @@
-import React from 'react';
 import type { FilmWithActivity } from '../data/mockFilms';
 import { Clapperboard, Star } from 'lucide-react';
 import { moviePosterUrl } from '@reelstory/movie-providers';

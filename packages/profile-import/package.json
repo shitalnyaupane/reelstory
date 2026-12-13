@@ -13,7 +13,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@reelstory/core": "workspace:*",
     "@reelstory/validation": "workspace:*",
     "fflate": "^0.8.2"
   },

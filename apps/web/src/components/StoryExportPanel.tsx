@@ -11,6 +11,7 @@ import {
 
 interface StoryExportPanelProps {
   document: StoryDocument;
+  modes?: StoryExportMode[];
 }
 
 const modeLabels: Record<StoryExportMode, string> = {
@@ -25,7 +26,10 @@ const modeMessages: Record<StoryExportMode, string> = {
   "poster-sticker": "Transparent poster sticker downloaded.",
 };
 
-export function StoryExportPanel({ document }: StoryExportPanelProps) {
+export function StoryExportPanel({
+  document,
+  modes = ["complete", "background", "poster-sticker"],
+}: StoryExportPanelProps) {
   const [busyMode, setBusyMode] = useState<StoryExportMode | null>(null);
   const [stickerFormat, setStickerFormat] =
     useState<StickerFormat>("cropped");
@@ -35,6 +39,7 @@ export function StoryExportPanel({ document }: StoryExportPanelProps) {
   const posterAvailable = hasPosterImage(document);
   const primaryArtwork = document.metadata?.primaryArtwork;
   const artworkAvailable = hasPrimaryArtwork(document);
+  const showSticker = modes.includes("poster-sticker");
 
   const runExport = async (mode: StoryExportMode) => {
     setBusyMode(mode);
@@ -61,20 +66,18 @@ export function StoryExportPanel({ document }: StoryExportPanelProps) {
   };
 
   return (
-    <section className="border-b border-line pb-5" aria-labelledby="export-heading">
-      <h2 id="export-heading" className="font-display text-2xl text-text">
-        Prepare for Instagram
-      </h2>
-      <p className="mt-1 text-sm text-muted">
+    <section className="flex flex-col gap-3" aria-label="Prepare for Instagram exports">
+      <p className="text-sm text-muted">
         Download the story, the background, or the transparent poster. Instagram
         cannot import a positioned sticker automatically, so you place the
         poster yourself in the story editor.
       </p>
 
-      <div className="mt-4 flex flex-col gap-2">
-        {(["complete", "background", "poster-sticker"] as const).map((mode) => {
+      <div className="flex flex-col gap-2">
+        {modes.map((mode) => {
           const disabled =
-            Boolean(busyMode) || (mode === "poster-sticker" && !posterAvailable);
+            Boolean(busyMode) ||
+            (mode === "poster-sticker" && !posterAvailable);
           return (
             <button
               key={mode}
@@ -90,61 +93,65 @@ export function StoryExportPanel({ document }: StoryExportPanelProps) {
         })}
       </div>
 
-      {!posterAvailable && (
-        <p className="mt-2 text-xs text-muted">
+      {showSticker && !posterAvailable && (
+        <p className="text-xs text-muted">
           Poster sticker is unavailable because this film has no poster image.
           Complete story and background exports still work.
         </p>
       )}
 
       {!artworkAvailable && (
-        <p className="mt-2 text-xs text-muted">
+        <p className="text-xs text-muted">
           {primaryArtwork === "backdrop"
             ? "No backdrop image is available, so this story uses the palette background."
             : "No poster image is available, so the poster area shows a typographic placeholder."}
         </p>
       )}
 
-      <fieldset className="mt-4">
-        <legend className="text-sm text-text">Poster sticker format</legend>
-        <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-          {(
-            [
-              ["cropped", "Cropped (5% padding)"],
-              ["full-canvas", "Full canvas (1080 × 1920)"],
-            ] as const
-          ).map(([value, label]) => (
-            <label
-              key={value}
-              className={`flex min-h-11 cursor-pointer items-center gap-2 border px-3 text-sm ${
-                stickerFormat === value
-                  ? "border-accent text-text"
-                  : "border-line text-muted"
-              }`}
-            >
-              <input
-                type="radio"
-                name="sticker-format"
-                value={value}
-                checked={stickerFormat === value}
-                onChange={() => setStickerFormat(value)}
-                className="accent-accent"
-              />
-              {label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {showSticker && (
+        <fieldset>
+          <legend className="text-sm text-text">Poster sticker format</legend>
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+            {(
+              [
+                ["cropped", "Cropped (5% padding)"],
+                ["full-canvas", "Full canvas (1080 × 1920)"],
+              ] as const
+            ).map(([value, label]) => (
+              <label
+                key={value}
+                className={`flex min-h-11 cursor-pointer items-center gap-2 border px-3 text-sm ${
+                  stickerFormat === value
+                    ? "border-accent text-text"
+                    : "border-line text-muted"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="sticker-format"
+                  value={value}
+                  checked={stickerFormat === value}
+                  onChange={() => setStickerFormat(value)}
+                  className="accent-accent"
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
-      <p className="mt-3 text-xs leading-relaxed text-muted">
-        In Instagram: add your background photo, then use the sticker tool to
-        add the transparent poster PNG. Move, scale, and rotate it to match the
-        intended placement. The poster file has real transparency around its
-        edges.
-      </p>
+      {showSticker && (
+        <p className="text-xs leading-relaxed text-muted">
+          In Instagram: add your background photo, then use the sticker tool to
+          add the transparent poster PNG. Move, scale, and rotate it to match the
+          intended placement. The poster file has real transparency around its
+          edges.
+        </p>
+      )}
 
       {message && (
-        <p role="status" className="mt-3 border border-line bg-surface px-3 py-2 text-sm text-text">
+        <p role="status" className="border border-line bg-surface px-3 py-2 text-sm text-text">
           {message}
         </p>
       )}
@@ -152,7 +159,7 @@ export function StoryExportPanel({ document }: StoryExportPanelProps) {
       {warnings.length > 0 && (
         <div
           role="alert"
-          className="mt-3 border border-amber-700 bg-amber-950/40 px-3 py-2 text-sm text-amber-100"
+          className="border border-amber-700 bg-amber-950/40 px-3 py-2 text-sm text-amber-100"
         >
           <p className="font-semibold">Export warning</p>
           <ul className="mt-1 list-disc pl-5">
@@ -166,13 +173,13 @@ export function StoryExportPanel({ document }: StoryExportPanelProps) {
       {error && (
         <p
           role="alert"
-          className="mt-3 border border-red-700 bg-red-950/40 px-3 py-2 text-sm text-red-100"
+          className="border border-red-700 bg-red-950/40 px-3 py-2 text-sm text-red-100"
         >
           {error}
         </p>
       )}
 
-      <p className="mt-3 text-xs text-muted">
+      <p className="text-xs text-muted">
         Native Instagram sharing is not part of this web build. These files are
         prepared for manual posting.
       </p>

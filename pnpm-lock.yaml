@@ -194,9 +194,6 @@ importers:
 
   apps/web:
     dependencies:
-      '@reelstory/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       '@reelstory/export':
         specifier: workspace:*
         version: link:../../packages/export
@@ -221,9 +218,6 @@ importers:
       '@reelstory/validation':
         specifier: workspace:*
         version: link:../../packages/validation
-      fflate:
-        specifier: ^0.8.2
-        version: 0.8.3
       lucide-react:
         specifier: ^1.16.0
         version: 1.83.0(@types/react@19.3.3)(react@19.3.1)
@@ -262,21 +256,8 @@ importers:
         specifier: ^5.7.3
         version: 5.9.3
 
-  packages/core:
-    dependencies:
-      '@reelstory/validation':
-        specifier: workspace:*
-        version: link:../validation
-    devDependencies:
-      typescript:
-        specifier: ^5.7.3
-        version: 5.9.3
-
   packages/export:
     dependencies:
-      '@reelstory/core':
-        specifier: workspace:*
-        version: link:../core
       '@reelstory/renderer':
         specifier: workspace:*
         version: link:../renderer
@@ -293,9 +274,6 @@ importers:
 
   packages/movie-providers:
     dependencies:
-      '@reelstory/core':
-        specifier: workspace:*
-        version: link:../core
       '@reelstory/validation':
         specifier: workspace:*
         version: link:../validation
@@ -306,9 +284,6 @@ importers:
 
   packages/profile-import:
     dependencies:
-      '@reelstory/core':
-        specifier: workspace:*
-        version: link:../core
       '@reelstory/validation':
         specifier: workspace:*
         version: link:../validation
@@ -322,9 +297,6 @@ importers:
 
   packages/renderer:
     dependencies:
-      '@reelstory/core':
-        specifier: workspace:*
-        version: link:../core
       '@reelstory/ui-tokens':
         specifier: workspace:*
         version: link:../ui-tokens
@@ -341,9 +313,6 @@ importers:
 
   packages/storage:
     dependencies:
-      '@reelstory/core':
-        specifier: workspace:*
-        version: link:../core
       '@reelstory/validation':
         specifier: workspace:*
         version: link:../validation
@@ -354,9 +323,6 @@ importers:
 
   packages/templates:
     dependencies:
-      '@reelstory/core':
-        specifier: workspace:*
-        version: link:../core
       '@reelstory/movie-providers':
         specifier: workspace:*
         version: link:../movie-providers

@@ -1,4 +1,3 @@
-import React from 'react';
 import type { TemplatePreset } from '@reelstory/ui-tokens';
 
 interface TemplateCardProps {

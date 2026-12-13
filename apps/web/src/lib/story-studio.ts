@@ -1,5 +1,6 @@
 import type { FilmActivity, Movie } from "@reelstory/validation";
 import type { FilmWithActivity } from "../data/mockFilms";
+import { fallbackActivityForMovie } from "./film-activity";
 
 export const STUDIO_REVIEW_MAX_LENGTH = 260;
 
@@ -87,16 +88,7 @@ export function studioFilmForMovie(
 
   return {
     movie,
-    activity: latestActivity ?? {
-      id: `act-${movie.id}`,
-      movieId: movie.id,
-      type: "watch",
-      loggedDate: new Date().toISOString(),
-      isRewatch: false,
-      like: false,
-      tags: [],
-      source: "manual",
-    },
+    activity: latestActivity ?? fallbackActivityForMovie(movie),
   };
 }
 

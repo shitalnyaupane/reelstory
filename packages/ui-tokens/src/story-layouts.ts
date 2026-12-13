@@ -18,15 +18,6 @@ export const cinematicLayoutIds = [
 
 export type CinematicLayoutId = (typeof cinematicLayoutIds)[number];
 
-export const legacyLayoutIds = [
-  "spotlight",
-  "cinematic",
-  "review",
-  "minimal",
-] as const;
-
-export type LegacyLayoutId = (typeof legacyLayoutIds)[number];
-
 export function isCinematicLayoutId(
   value: string | undefined | null,
 ): value is CinematicLayoutId {

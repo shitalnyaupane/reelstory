@@ -23,7 +23,7 @@ export class IndexedDbStorageAdapter implements IStorageAdapter {
       return this.fallback.init();
     }
 
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
       const request = window.indexedDB.open(DB_NAME, DB_VERSION);
 
       request.onupgradeneeded = (event: IDBVersionChangeEvent) => {

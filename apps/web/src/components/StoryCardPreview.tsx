@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useMemo, useReducer, useRef, useState, type KeyboardEvent } from 'react';
 import type { FilmWithActivity } from '@/data/mockFilms';
 import type { Movie, StoryDocument } from '@reelstory/validation';
 import type { TemplatePreset } from '@reelstory/ui-tokens';
@@ -11,7 +11,12 @@ import {
 } from '@reelstory/templates';
 import { renderStoryDocumentToSvg } from '@reelstory/renderer';
 import { downloadStoryExport } from '@/lib/export-story';
-import { Download, Loader2, Check } from 'lucide-react';
+import {
+  exportModesFor,
+  exportPanelReducer,
+} from '@/lib/studio-export';
+import { StoryExportPanel } from '@/components/StoryExportPanel';
+import { Download, Loader2, Check, ChevronDown } from 'lucide-react';
 
 interface StoryCardPreviewProps {
   mode: 'single' | 'top4';
@@ -20,6 +25,25 @@ interface StoryCardPreviewProps {
   topFourTitle?: string;
   singleLayout: SingleFilmLayout;
   template: TemplatePreset;
+}
+
+function InstagramIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
 }
 
 export function StoryCardPreview({
@@ -36,6 +60,11 @@ export function StoryCardPreview({
   const [exportMessage, setExportMessage] = useState<string | null>(null);
   const [exportWarning, setExportWarning] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [isPrepareOpen, dispatchPrepare] = useReducer(
+    exportPanelReducer,
+    false
+  );
+  const prepareButtonRef = useRef<HTMLButtonElement>(null);
 
   const templateKey = (
     template.id === 'film-stock'
@@ -85,6 +114,13 @@ export function StoryCardPreview({
     } finally {
       setIsExporting(false);
     }
+  };
+
+  const handlePrepareKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !isPrepareOpen) return;
+    event.stopPropagation();
+    dispatchPrepare({ type: 'close' });
+    prepareButtonRef.current?.focus();
   };
 
   return (
@@ -138,6 +174,49 @@ export function StoryCardPreview({
             </>
           )}
         </button>
+      </div>
+
+      <div
+        className="w-full max-w-[340px]"
+        onKeyDown={handlePrepareKeyDown}
+      >
+        <button
+          ref={prepareButtonRef}
+          type="button"
+          aria-expanded={isPrepareOpen}
+          aria-controls="prepare-for-instagram-panel"
+          onClick={() => dispatchPrepare({ type: 'toggle' })}
+          className="group flex min-h-11 w-full items-center gap-2 rounded-sm border border-accent/40 bg-surface px-3.5 text-sm font-semibold text-accent hover:border-accent/70 hover:shadow-[0_0_22px_-8px_var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-safe:transition-[border-color,box-shadow,transform] motion-safe:duration-200 motion-safe:ease-out motion-safe:active:scale-[0.98]"
+        >
+          <InstagramIcon className="h-[18px] w-[18px] shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:-rotate-6" />
+          <span>Prepare for Instagram</span>
+          <ChevronDown
+            aria-hidden="true"
+            className={`ml-auto h-4 w-4 motion-safe:transition-transform motion-safe:duration-[180ms] motion-safe:ease-out ${
+              isPrepareOpen ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+
+        <div
+          id="prepare-for-instagram-panel"
+          aria-hidden={!isPrepareOpen}
+          inert={!isPrepareOpen}
+          className="grid motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-[220ms] motion-safe:ease-out"
+          style={{
+            gridTemplateRows: isPrepareOpen ? '1fr' : '0fr',
+            opacity: isPrepareOpen ? 1 : 0,
+          }}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <div className="px-1.5 pb-2 pt-4">
+              <StoryExportPanel
+                document={storyDoc}
+                modes={exportModesFor(mode)}
+              />
+            </div>
+          </div>
+        </div>
       </div>
 
       {exportMessage && (

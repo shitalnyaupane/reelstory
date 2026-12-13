@@ -13,7 +13,6 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@reelstory/core": "workspace:*",
     "@reelstory/movie-providers": "workspace:*",
     "@reelstory/ui-tokens": "workspace:*",
     "@reelstory/validation": "workspace:*"

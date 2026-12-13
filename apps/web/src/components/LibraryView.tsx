@@ -16,6 +16,7 @@ import {
   Eye,
   Film,
 } from 'lucide-react';
+import { fallbackActivityForMovie } from '@/lib/film-activity';
 
 interface LibraryViewProps {
   movies: Movie[];
@@ -394,16 +395,7 @@ export function LibraryView({
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
           {filteredMovies.map((movie) => {
             const movieActs = activitiesByMovieId.get(movie.id) || [];
-            const latestAct = movieActs[0] || {
-              id: `act-${movie.id}`,
-              movieId: movie.id,
-              type: 'watch' as const,
-              loggedDate: new Date().toISOString(),
-              isRewatch: false,
-              like: false,
-              tags: [],
-              source: 'manual' as const,
-            };
+            const latestAct = movieActs[0] || fallbackActivityForMovie(movie);
             const watchCount = movieActs.length;
 
             return (
@@ -515,7 +507,7 @@ export function LibraryView({
             </div>
 
             <div className="flex flex-col gap-3">
-              {(activitiesByMovieId.get(selectedMovieForHistory.id) || []).map((act, idx) => (
+              {(activitiesByMovieId.get(selectedMovieForHistory.id) || []).map((act) => (
                 <div
                   key={act.id}
                   className="bg-elev/60 border border-line rounded-md p-4 flex flex-col gap-2"

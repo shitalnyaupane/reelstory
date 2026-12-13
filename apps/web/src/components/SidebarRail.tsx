@@ -3,9 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Film,
-  Clapperboard,
   LayoutGrid,
-  FolderClosed,
   Sun,
   Moon,
   House,
@@ -35,9 +33,7 @@ export function SidebarRail({ activeTab, onTabChange }: SidebarRailProps) {
   const navItems = [
     { id: 'home', label: 'Studio Home', icon: House },
     { id: 'movies', label: 'Film Library', icon: Film },
-    { id: 'create', label: 'Story Studio', icon: Clapperboard },
     { id: 'templates', label: 'Template Gallery', icon: LayoutGrid },
-    { id: 'projects', label: 'Saved Stories', icon: FolderClosed },
   ];
 
   return (
