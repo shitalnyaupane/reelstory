@@ -12,6 +12,8 @@ const { GET: searchGet } =
   await import("../../../apps/web/src/app/api/tmdb/search/route");
 const { GET: detailsGet } =
   await import("../../../apps/web/src/app/api/tmdb/movies/[tmdbId]/route");
+const { GET: imagesGet } =
+  await import("../../../apps/web/src/app/api/tmdb/movies/[tmdbId]/images/route");
 
 const tokenSentinel = "test-token-never-return-this";
 const originalToken = process.env.TMDB_ACCESS_TOKEN;
@@ -293,6 +295,280 @@ describe("TMDB movie details route", () => {
 
     expect(response.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("TMDB movie images route", () => {
+  const detailsPayload = {
+    id: 501,
+    title: "The Example",
+    original_title: "L'exemple",
+    original_language: "ko",
+    release_date: "2022-05-12",
+    overview: "A film summary.",
+    poster_path: "/poster.jpg",
+    backdrop_path: "/backdrop.jpg",
+    runtime: 102,
+    genres: [{ id: 18, name: "Drama" }],
+    credits: { crew: [] },
+  };
+
+  function imagesPayload() {
+    return {
+      id: 501,
+      posters: [
+        {
+          file_path: "/ko-poster.jpg",
+          width: 1000,
+          height: 1500,
+          iso_639_1: "ko",
+          vote_average: 5,
+          vote_count: 10,
+        },
+        {
+          file_path: "/en-poster.jpg",
+          width: 2000,
+          height: 3000,
+          iso_639_1: "en",
+          vote_average: 7,
+          vote_count: 20,
+        },
+        {
+          file_path: "/textless-poster.jpg",
+          width: 1500,
+          height: 2250,
+          iso_639_1: null,
+          vote_average: 8,
+          vote_count: 30,
+        },
+        {
+          file_path: "/fr-poster.jpg",
+          width: 1200,
+          height: 1800,
+          iso_639_1: "fr",
+          vote_average: 9,
+          vote_count: 40,
+        },
+      ],
+      backdrops: [
+        {
+          file_path: "/textless-backdrop.jpg",
+          width: 1920,
+          height: 1080,
+          iso_639_1: null,
+          vote_average: 6,
+          vote_count: 5,
+        },
+        {
+          file_path: "/en-backdrop.jpg",
+          width: 1280,
+          height: 720,
+          iso_639_1: "en",
+          vote_average: 4,
+          vote_count: 2,
+        },
+      ],
+    };
+  }
+
+  function routeFetch(images: unknown = imagesPayload()) {
+    return mock(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/movie/501/images")) return jsonResponse(images);
+      if (url.includes("/movie/501")) return jsonResponse(detailsPayload);
+      throw new Error(`unexpected fetch: ${url}`);
+    }) as unknown as typeof fetch;
+  }
+
+  function imagesRequest(tmdbId: string, query = "") {
+    return [
+      new Request(`http://localhost/api/tmdb/movies/${tmdbId}/images${query}`),
+      { params: Promise.resolve({ tmdbId }) },
+    ] as const;
+  }
+
+  it("normalizes images and requests the original language, English and textless", async () => {
+    globalThis.fetch = routeFetch();
+
+    const response = await imagesGet(...imagesRequest("501"));
+    const body = await response.json();
+    const calls = globalThis.fetch.mock.calls as unknown as [
+      string,
+      RequestInit & { next?: { revalidate?: number } },
+    ][];
+    const imagesCall = calls.find(([input]) =>
+      String(input).includes("/images"),
+    )!;
+    const upstreamUrl = new URL(imagesCall[0]);
+
+    expect(response.status).toBe(200);
+    expect(upstreamUrl.pathname).toBe("/3/movie/501/images");
+    expect(upstreamUrl.searchParams.get("include_image_language")).toBe(
+      "ko,en,null",
+    );
+    expect(upstreamUrl.searchParams.has("api_key")).toBe(false);
+    expect(new Headers(imagesCall[1].headers).get("authorization")).toBe(
+      `Bearer ${tokenSentinel}`,
+    );
+    expect(imagesCall[1].next?.revalidate).toBe(86400);
+    expect(body.posters.map((image: { filePath: string }) => image.filePath)).toEqual([
+      "/ko-poster.jpg",
+      "/en-poster.jpg",
+      "/textless-poster.jpg",
+    ]);
+    expect(body.posters[0]).toEqual({
+      filePath: "/ko-poster.jpg",
+      width: 1000,
+      height: 1500,
+      language: "ko",
+      voteAverage: 5,
+      voteCount: 10,
+    });
+    expect(body.backdrops.map((image: { filePath: string }) => image.filePath)).toEqual([
+      "/en-backdrop.jpg",
+      "/textless-backdrop.jpg",
+    ]);
+    expect(JSON.stringify(body)).not.toContain(tokenSentinel);
+  });
+
+  it("returns empty arrays when TMDB has no images", async () => {
+    globalThis.fetch = routeFetch({ id: 501, posters: [], backdrops: [] });
+
+    const response = await imagesGet(...imagesRequest("501"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toEqual({ posters: [], backdrops: [] });
+  });
+
+  it("rejects invalid movie IDs and language flags without calling TMDB", async () => {
+    globalThis.fetch = routeFetch();
+
+    const invalidId = await imagesGet(...imagesRequest("abc"));
+    const zeroId = await imagesGet(...imagesRequest("0"));
+    const invalidFlag = await imagesGet(...imagesRequest("501", "?allLanguages=yes"));
+
+    expect(invalidId.status).toBe(400);
+    expect(zeroId.status).toBe(400);
+    expect(invalidFlag.status).toBe(400);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it("omits the language filter when all languages are requested", async () => {
+    globalThis.fetch = routeFetch();
+
+    const response = await imagesGet(...imagesRequest("501", "?allLanguages=true"));
+    const body = await response.json();
+    const calls = globalThis.fetch.mock.calls as unknown as [string][];
+    const imagesUrl = new URL(
+      calls.find(([input]) => String(input).includes("/images"))![0],
+    );
+
+    expect(response.status).toBe(200);
+    expect(imagesUrl.searchParams.has("include_image_language")).toBe(false);
+    expect(body.posters.map((image: { filePath: string }) => image.filePath)).toEqual([
+      "/ko-poster.jpg",
+      "/en-poster.jpg",
+      "/textless-poster.jpg",
+      "/fr-poster.jpg",
+    ]);
+  });
+
+  it("sorts by language match, then votes, then width, and caps each kind", async () => {
+    const manyPosters = Array.from({ length: 45 }, (_, index) => ({
+      file_path: `/poster-${index}.jpg`,
+      width: 1000 + index,
+      height: 1500,
+      iso_639_1: index % 2 === 0 ? "en" : "xx",
+      vote_average: index === 2 ? 10 : 1,
+      vote_count: 1,
+    }));
+    manyPosters.push(
+      {
+        file_path: "/en-low-votes-wide.jpg",
+        width: 3000,
+        height: 4500,
+        iso_639_1: "en",
+        vote_average: 1,
+        vote_count: 1,
+      },
+      {
+        file_path: "/en-low-votes-narrow.jpg",
+        width: 500,
+        height: 750,
+        iso_639_1: "en",
+        vote_average: 1,
+        vote_count: 1,
+      },
+    );
+    globalThis.fetch = routeFetch({ id: 501, posters: manyPosters, backdrops: [] });
+
+    const response = await imagesGet(...imagesRequest("501", "?allLanguages=true"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.posters).toHaveLength(40);
+    expect(body.posters[0].filePath).toBe("/poster-2.jpg");
+
+    const enImages = body.posters.filter(
+      (image: { language: string | null }) => image.language === "en",
+    );
+    expect(enImages[0].filePath).toBe("/poster-2.jpg");
+    const sameVotes = enImages.filter(
+      (image: { voteAverage: number }) => image.voteAverage === 1,
+    );
+    expect(sameVotes[0].width).toBeGreaterThanOrEqual(sameVotes[1].width);
+  });
+
+  it("maps TMDB rate limits and forwards Retry-After", async () => {
+    globalThis.fetch = mock(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/images")) {
+        return jsonResponse({ status_message: "private upstream detail" }, 429, {
+          "Retry-After": "7",
+        });
+      }
+      return jsonResponse(detailsPayload);
+    }) as unknown as typeof fetch;
+
+    const response = await imagesGet(...imagesRequest("501"));
+    const body = await response.text();
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("7");
+    expect(body).toContain("Try again shortly.");
+    expect(body).not.toContain("private upstream detail");
+    expect(body).not.toContain(tokenSentinel);
+  });
+
+  it("maps upstream failures without returning their body", async () => {
+    globalThis.fetch = mock(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/images")) {
+        return jsonResponse({ status_message: "upstream internal details" }, 503);
+      }
+      return jsonResponse(detailsPayload);
+    }) as unknown as typeof fetch;
+
+    const response = await imagesGet(...imagesRequest("501"));
+    const body = await response.text();
+
+    expect(response.status).toBe(502);
+    expect(body).toContain("returned an error");
+    expect(body).not.toContain("upstream internal details");
+    expect(body).not.toContain(tokenSentinel);
+  });
+
+  it("maps image request timeouts to 504", async () => {
+    globalThis.fetch = mock(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/images")) {
+        throw new DOMException("timeout", "TimeoutError");
+      }
+      return jsonResponse(detailsPayload);
+    }) as unknown as typeof fetch;
+
+    const response = await imagesGet(...imagesRequest("501"));
+
+    expect(response.status).toBe(504);
+    expect((await response.text()).toLowerCase()).toContain("too long");
   });
 });
 

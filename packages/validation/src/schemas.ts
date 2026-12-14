@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { parseLetterboxdInput } from "./letterboxd";
 
+export const ArtworkOverrideSchema = z.object({
+  posterPath: z.string().optional(),
+  backdropPath: z.string().optional(),
+  backdropNone: z.boolean().optional(),
+});
+
+export type ArtworkOverride = z.infer<typeof ArtworkOverrideSchema>;
+
 export const MovieSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
@@ -18,9 +26,35 @@ export const MovieSchema = z.object({
   director: z.string().optional(),
   runtimeMinutes: z.number().int().positive().optional(),
   genres: z.array(z.string()).default([]),
+  artworkOverride: ArtworkOverrideSchema.optional(),
 });
 
 export type Movie = z.infer<typeof MovieSchema>;
+
+export const TmdbImageSchema = z.object({
+  filePath: z.string().min(1),
+  width: z.number().int().nonnegative(),
+  height: z.number().int().nonnegative(),
+  language: z.string().nullable(),
+  voteAverage: z.number(),
+  voteCount: z.number().int().nonnegative(),
+});
+
+export type TmdbImage = z.infer<typeof TmdbImageSchema>;
+
+export const TmdbImagesResponseSchema = z.object({
+  posters: z.array(TmdbImageSchema),
+  backdrops: z.array(TmdbImageSchema),
+});
+
+export type TmdbImagesResponse = z.infer<typeof TmdbImagesResponseSchema>;
+
+export const TmdbImagesRequestSchema = z.object({
+  tmdbId: z.number().int().positive(),
+  allLanguages: z.boolean().default(false),
+});
+
+export type TmdbImagesRequest = z.infer<typeof TmdbImagesRequestSchema>;
 
 export const TmdbMovieSchema = z.object({
   tmdbId: z.number().int().positive(),
@@ -34,6 +68,7 @@ export const TmdbMovieSchema = z.object({
   director: z.string().nullable().optional(),
   runtimeMinutes: z.number().int().positive().nullable().optional(),
   genres: z.array(z.string()),
+  originalLanguage: z.string().nullable().optional(),
 });
 
 export type TmdbMovie = z.infer<typeof TmdbMovieSchema>;
