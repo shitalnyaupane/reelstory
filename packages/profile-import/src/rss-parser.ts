@@ -25,13 +25,45 @@ function extractPosterUrl(description: string | null): string {
 
 function cleanReviewText(description: string | null): string | undefined {
   if (!description) return undefined;
-  const cleaned = description
+
+  const html = description
     .replace(/<!\[CDATA\[/gi, '')
     .replace(/\]\]>/gi, '')
-    .replace(/<p><img[^>]+><\/p>/gi, '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
+    .replace(/<p>\s*<img[^>]+>\s*<\/p>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<blockquote[^>]*>/gi, '\n\n[[QUOTE_START]]\n\n')
+    .replace(/<\/blockquote>/gi, '\n\n[[QUOTE_END]]\n\n')
+    .replace(/<\/p>/gi, '\n\n')
+    .replace(/<[^>]+>/g, ' ');
+
+  const lines = html
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim());
+
+  const output: string[] = [];
+  let quoteDepth = 0;
+
+  for (const line of lines) {
+    if (line === '[[QUOTE_START]]') {
+      quoteDepth++;
+      continue;
+    }
+    if (line === '[[QUOTE_END]]') {
+      quoteDepth = Math.max(0, quoteDepth - 1);
+      continue;
+    }
+    if (!line) {
+      output.push('');
+      continue;
+    }
+    output.push(quoteDepth > 0 ? `> ${line}` : line);
+  }
+
+  const cleaned = output
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
+
   return cleaned.length > 0 ? cleaned : undefined;
 }
 

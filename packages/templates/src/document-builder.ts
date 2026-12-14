@@ -192,12 +192,11 @@ export function buildStoryDocument(
         fill: text,
         opacity: 0.85,
         fontFamily: reviewFontFamily(activity, '"Inter", system-ui, sans-serif'),
-        fontStyle: "italic",
         fontSize: 28,
         lineHeight: 1.5,
         textAlign: reviewTextAlign(activity, "center"),
       },
-      content: `“${reviewText}”`,
+      content: reviewText,
     });
   }
 

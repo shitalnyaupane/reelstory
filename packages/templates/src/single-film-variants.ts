@@ -244,12 +244,11 @@ export function buildSingleFilmDocument(
             activity,
             '"Cormorant Garamond", Georgia, serif',
           ),
-          fontStyle: "italic",
-          fontSize: 38,
+            fontSize: 38,
           lineHeight: 1.45,
           textAlign: reviewTextAlign(activity, "center"),
         },
-        content: `“${reviewText}”`,
+        content: reviewText,
       });
     }
   } else if (layout === "minimal") {
@@ -488,12 +487,11 @@ export function buildSingleFilmDocument(
             activity,
             '"Inter", system-ui, sans-serif',
           ),
-          fontStyle: "italic",
-          fontSize: 28,
+            fontSize: 28,
           lineHeight: 1.5,
           textAlign: reviewTextAlign(activity, "center"),
         },
-        content: `“${reviewText}”`,
+        content: reviewText,
       });
     }
   }

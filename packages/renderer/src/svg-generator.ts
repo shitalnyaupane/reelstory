@@ -1,4 +1,8 @@
-import type { StoryDocument, StoryElement } from "@reelstory/validation";
+import {
+  parseReviewBlocks,
+  type StoryDocument,
+  type StoryElement,
+} from "@reelstory/validation";
 
 export type StoryRenderMode = "complete" | "background" | "poster-only";
 
@@ -94,9 +98,18 @@ interface InlineRun {
 interface LaidOutLine {
   runs: InlineRun[];
   prefix?: string;
-  suffix?: string;
   quote?: boolean;
   blank?: boolean;
+}
+
+interface QuoteRange {
+  start: number;
+  end: number;
+}
+
+interface LaidOutText {
+  lines: LaidOutLine[];
+  quoteRanges: QuoteRange[];
 }
 
 interface StyledWord {
@@ -183,7 +196,11 @@ function wrapRuns(runs: InlineRun[], maxChars: number): InlineRun[][] {
   });
 }
 
-function layoutParagraph(paragraph: string, maxChars: number): LaidOutLine[] {
+function layoutParagraph(
+  paragraph: string,
+  maxChars: number,
+  quote: boolean,
+): LaidOutLine[] {
   const trimmed = paragraph.trimEnd();
   if (!trimmed.trim()) {
     return [{ runs: [], blank: true }];
@@ -191,17 +208,13 @@ function layoutParagraph(paragraph: string, maxChars: number): LaidOutLine[] {
 
   let body = trimmed.trimStart();
   let bullet = false;
-  let quote = false;
 
   if (/^[-•]\s+/.test(body)) {
     bullet = true;
     body = body.replace(/^[-•]\s+/, "");
-  } else if (/^>\s?/.test(body)) {
-    quote = true;
-    body = body.replace(/^>\s?/, "");
   }
 
-  const prefix = bullet ? "•  " : quote ? "“" : "";
+  const prefix = bullet ? "•  " : "";
   const wrapped = wrapRuns(
     parseInlineRuns(body),
     Math.max(8, maxChars - prefix.length),
@@ -214,7 +227,6 @@ function layoutParagraph(paragraph: string, maxChars: number): LaidOutLine[] {
   return wrapped.map((runs, index) => ({
     runs,
     prefix: index === 0 ? prefix : bullet ? "   " : "",
-    suffix: quote && index === wrapped.length - 1 ? "”" : "",
     quote,
   }));
 }
@@ -223,16 +235,26 @@ function layoutText(
   content: string,
   maxChars: number,
   maxLines?: number,
-): LaidOutLine[] {
-  const paragraphs = content.replace(/\r\n/g, "\n").split("\n");
+): LaidOutText {
+  const blocks = parseReviewBlocks(content);
   const lines: LaidOutLine[] = [];
+  const quoteRanges: QuoteRange[] = [];
 
-  for (const paragraph of paragraphs) {
-    lines.push(...layoutParagraph(paragraph, maxChars));
-  }
+  blocks.forEach((block, index) => {
+    if (index > 0) lines.push({ runs: [], blank: true });
 
-  while (lines.length > 0 && lines[0]?.blank) lines.shift();
-  while (lines.length > 0 && lines[lines.length - 1]?.blank) lines.pop();
+    const quote = block.type === "quote";
+    const blockStart = lines.length;
+    const blockChars = quote ? Math.max(8, maxChars - 3) : maxChars;
+
+    for (const line of block.lines) {
+      lines.push(...layoutParagraph(line, blockChars, quote));
+    }
+
+    if (quote && lines.length > blockStart) {
+      quoteRanges.push({ start: blockStart, end: lines.length - 1 });
+    }
+  });
 
   if (maxLines && lines.length > maxLines) {
     const kept = lines.slice(0, maxLines);
@@ -243,10 +265,19 @@ function layoutText(
     } else if (last) {
       last.runs = [{ text: "…", bold: false, italic: false }];
     }
-    return kept;
+
+    return {
+      lines: kept,
+      quoteRanges: quoteRanges
+        .filter((range) => range.start < kept.length)
+        .map((range) => ({
+          start: range.start,
+          end: Math.min(range.end, kept.length - 1),
+        })),
+    };
   }
 
-  return lines;
+  return { lines, quoteRanges };
 }
 
 function renderPosterPlaceholder(element: StoryElement): string {
@@ -377,18 +408,18 @@ function renderText(element: StoryElement): string {
 
   let fontSize = authoredFontSize;
   let lineHeight = lineHeightFor(fontSize);
-  let lines = layoutText(content, charsFor(fontSize), maxLines);
+  let layout = layoutText(content, charsFor(fontSize), maxLines);
 
   if (autoFit) {
     const fits = () =>
-      lines.length === 0 ||
-      (lines.length - 1) * lineHeight + fontSize <= height;
+      layout.lines.length === 0 ||
+      (layout.lines.length - 1) * lineHeight + fontSize <= height;
     const floor = Math.max(14, Math.round(authoredFontSize * 0.55));
 
     while (!fits() && fontSize > floor) {
       fontSize = Math.max(floor, fontSize - 2);
       lineHeight = lineHeightFor(fontSize);
-      lines = layoutText(content, charsFor(fontSize), maxLines);
+      layout = layoutText(content, charsFor(fontSize), maxLines);
     }
 
     if (!fits()) {
@@ -396,27 +427,33 @@ function renderText(element: StoryElement): string {
         1,
         Math.floor((height - fontSize) / lineHeight) + 1,
       );
-      lines = layoutText(content, charsFor(fontSize), availableLines);
+      layout = layoutText(content, charsFor(fontSize), availableLines);
     }
   }
 
+  const align = style.textAlign ?? "left";
   const anchor =
-    style.textAlign === "center"
-      ? "middle"
-      : style.textAlign === "right"
-        ? "end"
-        : "start";
-  const textX =
-    style.textAlign === "center"
-      ? x + width / 2
-      : style.textAlign === "right"
-        ? x + width
-        : x;
+    align === "center" ? "middle" : align === "right" ? "end" : "start";
+  const quoteIndent = Math.round(fontSize * 0.9);
+  const lineX = (quote: boolean) => {
+    const indent = quote ? quoteIndent : 0;
+    if (align === "center") return x + indent + (width - indent) / 2;
+    if (align === "right") return x + width;
+    return x + indent;
+  };
 
-  let svg = `
+  const ruleWidth = Math.max(1, Math.round(fontSize * 0.06));
+  let rules = "";
+  layout.quoteRanges.forEach((range, index) => {
+    const top = y + range.start * lineHeight + fontSize * 0.12;
+    const ruleHeight = (range.end - range.start) * lineHeight + fontSize;
+    rules += `<rect id="${element.id}-quote-rule-${index}" x="${x + 2}" y="${top}" width="${ruleWidth}" height="${ruleHeight}" fill="${fill}" opacity="0.35" />`;
+  });
+
+  let svg = `${rules}
     <text
       id="${element.id}"
-      x="${textX}"
+      x="${lineX(layout.lines[0]?.quote === true)}"
       y="${y + fontSize}"
       text-anchor="${anchor}"
       fill="${fill}"
@@ -429,7 +466,7 @@ function renderText(element: StoryElement): string {
     >
   `;
 
-  lines.forEach((line, idx) => {
+  layout.lines.forEach((line, idx) => {
     const runs: InlineRun[] = [];
     if (line.prefix) {
       runs.push({
@@ -440,13 +477,6 @@ function renderText(element: StoryElement): string {
     }
     for (const run of line.runs) {
       runs.push({ ...run, italic: run.italic || line.quote === true });
-    }
-    if (line.suffix) {
-      runs.push({
-        text: line.suffix,
-        bold: false,
-        italic: line.quote === true,
-      });
     }
 
     const plain =
@@ -462,9 +492,9 @@ function renderText(element: StoryElement): string {
       })
       .join("");
 
-    svg += `<tspan x="${textX}" dy="${idx === 0 ? 0 : lineHeight}">${
-      plain !== null ? escapeXml(plain) : tspans
-    }</tspan>`;
+    svg += `<tspan x="${lineX(line.quote === true)}" dy="${
+      idx === 0 ? 0 : lineHeight
+    }">${plain !== null ? escapeXml(plain) : tspans}</tspan>`;
   });
 
   svg += `</text>`;

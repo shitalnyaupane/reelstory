@@ -132,6 +132,33 @@ describe('Letterboxd RSS Parser', () => {
     expect(activity.reviewText).toBe('A quiet, aching masterpiece about the lives we leave behind.');
     expect(activity.source).toBe('letterboxd_rss');
   });
+
+  it('converts blockquote HTML into quote blocks', () => {
+    const quoteXml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:letterboxd="https://boxd.it">
+  <channel>
+    <title>Letterboxd - cineast</title>
+    <item>
+      <title>The Handmaiden, 2016 - ★★★★★</title>
+      <link>https://letterboxd.com/cineast/film/the-handmaiden/</link>
+      <guid isPermaLink="false">letterboxd-watch-quote</guid>
+      <pubDate>Fri, 28 Nov 2026 20:00:00 +0000</pubDate>
+      <letterboxd:filmTitle>The Handmaiden</letterboxd:filmTitle>
+      <letterboxd:filmYear>2016</letterboxd:filmYear>
+      <description><![CDATA[
+        <blockquote><p>The daughter of the legendary thief, who sewed winter coats out of stolen purses. The saviour who came to tear my life apart.</p></blockquote>
+        <p>and on a cold December night, this film feels particularly beautiful.</p>
+      ]]></description>
+    </item>
+  </channel>
+</rss>`;
+
+    const result = parseLetterboxdRss(quoteXml, 'cineast');
+    expect(result.activities[0]?.reviewText).toBe(
+      '> The daughter of the legendary thief, who sewed winter coats out of stolen purses. The saviour who came to tear my life apart.\n\nand on a cold December night, this film feels particularly beautiful.'
+    );
+    expect(result.activities[0]?.letterboxdUsername).toBe('cineast');
+  });
 });
 
 describe('Letterboxd CSV Parser & Scale Handling', () => {

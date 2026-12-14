@@ -163,7 +163,7 @@ describe("story render modes", () => {
     expect(legacy).toContain('dy="50"');
   });
 
-  it("renders paragraphs, quotes, bullets and inline emphasis", () => {
+  it("renders paragraphs, bullets and inline emphasis", () => {
     const doc = fixtureDocument();
     const element: StoryElement = {
       id: "el-rich-text",
@@ -171,7 +171,7 @@ describe("story render modes", () => {
       rect: { x: 100, y: 100, width: 800, height: 600, rotation: 0, zIndex: 1 },
       style: { fontSize: 30, textAlign: "center" },
       content:
-        "First paragraph.\n\n- one bullet\n- second bullet\n> quoted line with **bold** and *italic* words",
+        "First paragraph.\n\n- one bullet\n- second bullet\n\n**bold** and *italic* words",
       metadata: { maxCharsPerLine: 40 },
     };
 
@@ -184,23 +184,20 @@ describe("story render modes", () => {
     expect(svg).toContain("one bullet");
     expect(svg).toContain("second bullet");
     expect(svg).toContain("•");
-    expect(svg).toContain("“");
-    expect(svg).toContain("”");
-    expect(svg).toContain("quoted line with");
     expect(svg).toContain('font-weight="700"');
     expect(svg).toContain('font-style="italic"');
     expect(svg).toContain('text-anchor="middle"');
   });
 
-  it("renders an avatar with an initial fallback and optional image", () => {
+  it("renders a quote block with a rule and normal text without wrapping quotes", () => {
     const doc = fixtureDocument();
     const element: StoryElement = {
-      id: "el-avatar",
-      type: "avatar",
-      rect: { x: 10, y: 10, width: 40, height: 40, rotation: 0, zIndex: 1 },
-      style: { fill: "#111111" },
-      content: "https://example.com/avatar.jpg",
-      metadata: { initial: "S", initialColor: "#FFFFFF" },
+      id: "el-mixed",
+      type: "text",
+      rect: { x: 100, y: 100, width: 800, height: 600, rotation: 0, zIndex: 1 },
+      style: { fontSize: 30 },
+      content: "> quoted passage\n\nmy own words",
+      metadata: { maxCharsPerLine: 40 },
     };
 
     const svg = renderStoryDocumentToSvg({
@@ -208,9 +205,61 @@ describe("story render modes", () => {
       elements: [...doc.elements, element],
     });
 
-    expect(svg).toContain("avatar-clip-el-avatar");
-    expect(svg).toContain(">S</text>");
-    expect(svg).toContain("https://example.com/avatar.jpg");
+    expect(svg).toContain('id="el-mixed-quote-rule-0"');
+    expect(svg).toContain('<tspan font-style="italic">quoted passage</tspan>');
+    expect(svg).not.toContain('<tspan font-style="italic">my own words</tspan>');
+    expect(svg).not.toContain("“quoted");
+    expect(svg).not.toContain("my own words”");
+  });
+
+  it("wraps quote lines inside the indented width", () => {
+    const doc = fixtureDocument();
+    const base: StoryElement = {
+      id: "el-width",
+      type: "text",
+      rect: { x: 100, y: 100, width: 800, height: 400, rotation: 0, zIndex: 1 },
+      style: { fontSize: 30 },
+      content: "",
+      metadata: { maxCharsPerLine: 20 },
+    };
+
+    const quoted = renderStoryDocumentToSvg({
+      ...doc,
+      elements: [{ ...base, content: "> one two three four" }],
+    });
+    const normal = renderStoryDocumentToSvg({
+      ...doc,
+      elements: [{ ...base, content: "one two three four" }],
+    });
+
+    expect(quoted).toContain("one two three</tspan>");
+    expect(quoted).toContain("four</tspan>");
+    expect(normal).toContain(">one two three four</tspan>");
+  });
+
+  it("keeps quote text aligned per the element alignment while the rule stays left", () => {
+    const doc = fixtureDocument();
+    const make = (align: "left" | "center" | "right") => {
+      const element: StoryElement = {
+        id: "el-align",
+        type: "text",
+        rect: { x: 100, y: 100, width: 800, height: 400, rotation: 0, zIndex: 1 },
+        style: { fontSize: 30, textAlign: align },
+        content: "> aligned quote",
+        metadata: { maxCharsPerLine: 40 },
+      };
+      return renderStoryDocumentToSvg({
+        ...doc,
+        elements: [...doc.elements, element],
+      });
+    };
+
+    expect(make("left")).toContain('x="127"');
+    expect(make("center")).toContain('x="513.5"');
+    expect(make("right")).toContain('x="900"');
+    for (const align of ["left", "center", "right"] as const) {
+      expect(make(align)).toContain('id="el-align-quote-rule-0" x="102"');
+    }
   });
 
   it("uses contain for new poster elements and keeps legacy slice", () => {

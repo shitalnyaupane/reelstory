@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
   AlignCenter,
   AlignLeft,
@@ -10,7 +10,11 @@ import {
   List,
   Quote,
 } from 'lucide-react';
-import type { ReviewStyle } from '@reelstory/validation';
+import {
+  isQuoteBlockActive,
+  toggleQuoteBlocks,
+  type ReviewStyle,
+} from '@reelstory/validation';
 
 interface ReviewComposerProps {
   id: string;
@@ -34,6 +38,7 @@ export function ReviewComposer({
   onStyleChange,
 }: ReviewComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [selection, setSelection] = useState({ start: 0, end: 0 });
 
   const focusSelection = (start: number, end: number) => {
     requestAnimationFrame(() => {
@@ -55,6 +60,13 @@ export function ReviewComposer({
 
     onChange(next);
     focusSelection(start + marker.length, start + marker.length + selected.length);
+  };
+
+  const toggleQuote = () => {
+    const result = toggleQuoteBlocks(value, selection);
+    onChange(result.markdown);
+    setSelection(result.selection);
+    focusSelection(result.selection.start, result.selection.end);
   };
 
   const prefixLines = (prefix: string) => {
@@ -105,9 +117,14 @@ export function ReviewComposer({
         <button
           type="button"
           aria-label="Quote"
-          title="Quote (> text)"
-          onClick={() => prefixLines('> ')}
-          className="flex h-9 w-9 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+          aria-pressed={isQuoteBlockActive(value, selection.start)}
+          title="Quote the paragraph under the cursor (> text)"
+          onClick={toggleQuote}
+          className={`flex h-9 w-9 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+            isQuoteBlockActive(value, selection.start)
+              ? 'bg-accent-soft text-accent'
+              : 'text-muted hover:bg-elev hover:text-text'
+          }`}
         >
           <Quote className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -164,7 +181,25 @@ export function ReviewComposer({
         name={id}
         value={value}
         rows={8}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          onChange(event.target.value);
+          setSelection({
+            start: event.target.selectionStart,
+            end: event.target.selectionEnd,
+          });
+        }}
+        onSelect={(event) =>
+          setSelection({
+            start: event.currentTarget.selectionStart,
+            end: event.currentTarget.selectionEnd,
+          })
+        }
+        onClick={(event) =>
+          setSelection({
+            start: event.currentTarget.selectionStart,
+            end: event.currentTarget.selectionEnd,
+          })
+        }
         placeholder="What stayed with you? Paragraphs, quotes, bullets and **bold** or *italic* are all welcome."
         className="min-h-40 resize-y rounded-sm border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-text placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       />

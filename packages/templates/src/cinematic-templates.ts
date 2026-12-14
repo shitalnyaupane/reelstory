@@ -441,7 +441,6 @@ function buildSideReviewLayout(
       {
         fill: palette.ink,
         fontFamily: reviewFontFamily(activity, displayFont),
-        fontStyle: "italic",
         fontSize: 34,
         lineHeight: 1.42,
         textAlign: reviewTextAlign(activity, "left"),
@@ -561,7 +560,6 @@ function buildHalfAndHalfLayout(
       {
         fill: palette.ink,
         fontFamily: reviewFontFamily(activity, displayFont),
-        fontStyle: "italic",
         fontSize: 36,
         lineHeight: 1.42,
         textAlign: reviewTextAlign(activity, "left"),
