@@ -106,6 +106,7 @@ export function parseLetterboxdRss(xmlText: string, username: string): RssImport
       like: false,
       tags: [],
       source: 'letterboxd_rss',
+      letterboxdUsername: username,
     });
   }
 

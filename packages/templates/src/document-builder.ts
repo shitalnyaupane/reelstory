@@ -5,6 +5,7 @@ import type {
   StoryElement,
 } from "@reelstory/validation";
 import { computePosterGlowPalette } from "./poster-glow";
+import { reviewFontFamily, reviewTextAlign } from "./review-format";
 
 export interface BuildStoryOptions {
   customTitle?: string;
@@ -190,11 +191,11 @@ export function buildStoryDocument(
       style: {
         fill: text,
         opacity: 0.85,
-        fontFamily: '"Inter", system-ui, sans-serif',
+        fontFamily: reviewFontFamily(activity, '"Inter", system-ui, sans-serif'),
         fontStyle: "italic",
         fontSize: 28,
         lineHeight: 1.5,
-        textAlign: "center",
+        textAlign: reviewTextAlign(activity, "center"),
       },
       content: `“${reviewText}”`,
     });

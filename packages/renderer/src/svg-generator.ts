@@ -85,29 +85,164 @@ function renderStars(element: StoryElement): string {
   return starsSvg;
 }
 
-function wrapText(
-  text: string,
-  maxCharsPerLine: number,
-  maxLines?: number,
-): string[] {
-  const words = text.split(/\s+/);
-  const lines: string[] = [];
-  let currentLine = "";
+interface InlineRun {
+  text: string;
+  bold: boolean;
+  italic: boolean;
+}
 
-  for (const word of words) {
-    if ((currentLine + " " + word).trim().length <= maxCharsPerLine) {
-      currentLine = (currentLine + " " + word).trim();
+interface LaidOutLine {
+  runs: InlineRun[];
+  prefix?: string;
+  suffix?: string;
+  quote?: boolean;
+  blank?: boolean;
+}
+
+interface StyledWord {
+  text: string;
+  bold: boolean;
+  italic: boolean;
+}
+
+function parseInlineRuns(text: string): InlineRun[] {
+  const runs: InlineRun[] = [];
+  const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|(?<!\w)_[^_]+_(?!\w))/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  const push = (chunk: string, bold: boolean, italic: boolean) => {
+    if (chunk) runs.push({ text: chunk, bold, italic });
+  };
+
+  while ((match = pattern.exec(text)) !== null) {
+    push(text.slice(lastIndex, match.index), false, false);
+    const token = match[0]!;
+    if (token.startsWith("**")) {
+      push(token.slice(2, -2), true, false);
+    } else if (token.startsWith("_")) {
+      push(token.slice(1, -1), false, true);
     } else {
-      if (currentLine) lines.push(currentLine);
-      currentLine = word;
+      push(token.slice(1, -1), false, true);
+    }
+    lastIndex = match.index + token.length;
+  }
+
+  push(text.slice(lastIndex), false, false);
+  return runs;
+}
+
+function wrapRuns(runs: InlineRun[], maxChars: number): InlineRun[][] {
+  const words: StyledWord[] = [];
+
+  for (const run of runs) {
+    for (const token of run.text.split(/(\s+)/)) {
+      if (!token) continue;
+      if (/^\s+$/.test(token)) {
+        const last = words[words.length - 1];
+        if (last) last.text += " ";
+      } else {
+        words.push({ text: token, bold: run.bold, italic: run.italic });
+      }
     }
   }
-  if (currentLine) lines.push(currentLine);
+
+  const lines: StyledWord[][] = [];
+  let current: StyledWord[] = [];
+  let length = 0;
+
+  for (const word of words) {
+    const wordLength = word.text.trimEnd().length;
+    if (current.length > 0 && length + 1 + wordLength > maxChars) {
+      lines.push(current);
+      current = [];
+      length = 0;
+    }
+    current.push(word);
+    length += (current.length > 1 ? 1 : 0) + wordLength;
+  }
+  if (current.length > 0) lines.push(current);
+
+  return lines.map((line) => {
+    const merged: InlineRun[] = [];
+    for (const word of line) {
+      const previous = merged[merged.length - 1];
+      if (
+        previous &&
+        previous.bold === word.bold &&
+        previous.italic === word.italic
+      ) {
+        previous.text += word.text;
+      } else {
+        merged.push({ ...word });
+      }
+    }
+    const last = merged[merged.length - 1];
+    if (last) last.text = last.text.trimEnd();
+    return merged;
+  });
+}
+
+function layoutParagraph(paragraph: string, maxChars: number): LaidOutLine[] {
+  const trimmed = paragraph.trimEnd();
+  if (!trimmed.trim()) {
+    return [{ runs: [], blank: true }];
+  }
+
+  let body = trimmed.trimStart();
+  let bullet = false;
+  let quote = false;
+
+  if (/^[-•]\s+/.test(body)) {
+    bullet = true;
+    body = body.replace(/^[-•]\s+/, "");
+  } else if (/^>\s?/.test(body)) {
+    quote = true;
+    body = body.replace(/^>\s?/, "");
+  }
+
+  const prefix = bullet ? "•  " : quote ? "“" : "";
+  const wrapped = wrapRuns(
+    parseInlineRuns(body),
+    Math.max(8, maxChars - prefix.length),
+  );
+
+  if (wrapped.length === 0) {
+    return [{ runs: [], blank: true }];
+  }
+
+  return wrapped.map((runs, index) => ({
+    runs,
+    prefix: index === 0 ? prefix : bullet ? "   " : "",
+    suffix: quote && index === wrapped.length - 1 ? "”" : "",
+    quote,
+  }));
+}
+
+function layoutText(
+  content: string,
+  maxChars: number,
+  maxLines?: number,
+): LaidOutLine[] {
+  const paragraphs = content.replace(/\r\n/g, "\n").split("\n");
+  const lines: LaidOutLine[] = [];
+
+  for (const paragraph of paragraphs) {
+    lines.push(...layoutParagraph(paragraph, maxChars));
+  }
+
+  while (lines.length > 0 && lines[0]?.blank) lines.shift();
+  while (lines.length > 0 && lines[lines.length - 1]?.blank) lines.pop();
 
   if (maxLines && lines.length > maxLines) {
     const kept = lines.slice(0, maxLines);
-    const last = kept[maxLines - 1] ?? "";
-    kept[maxLines - 1] = `${last.replace(/[.,;:!?]?$/, "")}…`;
+    const last = kept[maxLines - 1];
+    const finalRun = last?.runs[last.runs.length - 1];
+    if (last && finalRun) {
+      finalRun.text = `${finalRun.text.replace(/[.,;:!?]?$/, "")}…`;
+    } else if (last) {
+      last.runs = [{ text: "…", bold: false, italic: false }];
+    }
     return kept;
   }
 
@@ -161,13 +296,53 @@ function renderBackdrop(element: StoryElement): string {
   const image = element.content
     ? `<image href="${escapeXml(element.content)}" width="${width}" height="${height}" preserveAspectRatio="xMidYMid slice" />`
     : "";
+  const dim = numberMetadata(element, "dim");
+  const dimRect =
+    dim && dim > 0
+      ? `<rect width="${width}" height="${height}" fill="#000000" opacity="${dim}" />`
+      : "";
 
   return `
     <g id="${element.id}" transform="translate(${x}, ${y})">
       <rect width="${width}" height="${height}" fill="${fallbackFill}" />
       ${image}
+      ${dimRect}
       ${topScrim}
       ${bottomScrim}
+    </g>
+  `;
+}
+
+function renderAvatar(element: StoryElement): string {
+  const { x, y, width, height } = element.rect;
+  const radius = Math.min(width, height) / 2;
+  const fill = element.style.fill || "#17191D";
+  const initial =
+    typeof element.metadata?.initial === "string"
+      ? element.metadata.initial
+      : "";
+  const initialColor =
+    typeof element.metadata?.initialColor === "string"
+      ? element.metadata.initialColor
+      : "#F2EFE8";
+  const fontSize = Math.max(9, Math.round(height * 0.44));
+  const clipId = `avatar-clip-${element.id}`;
+
+  return `
+    <g id="${element.id}" transform="translate(${x}, ${y})">
+      <defs>
+        <clipPath id="${clipId}">
+          <circle cx="${width / 2}" cy="${height / 2}" r="${radius}" />
+        </clipPath>
+      </defs>
+      <circle cx="${width / 2}" cy="${height / 2}" r="${radius}" fill="${fill}" />
+      <text x="${width / 2}" y="${height / 2}" text-anchor="middle" dominant-baseline="central" fill="${initialColor}" font-family="&quot;JetBrains Mono&quot;, monospace" font-size="${fontSize}" font-weight="600">${escapeXml(initial)}</text>
+      ${
+        element.content
+          ? `<image href="${escapeXml(element.content)}" width="${width}" height="${height}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})" />`
+          : ""
+      }
+      <circle cx="${width / 2}" cy="${height / 2}" r="${Math.max(1, radius - 1)}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.5" />
     </g>
   `;
 }
@@ -202,7 +377,7 @@ function renderText(element: StoryElement): string {
 
   let fontSize = authoredFontSize;
   let lineHeight = lineHeightFor(fontSize);
-  let lines = wrapText(content, charsFor(fontSize), maxLines);
+  let lines = layoutText(content, charsFor(fontSize), maxLines);
 
   if (autoFit) {
     const fits = () =>
@@ -213,7 +388,7 @@ function renderText(element: StoryElement): string {
     while (!fits() && fontSize > floor) {
       fontSize = Math.max(floor, fontSize - 2);
       lineHeight = lineHeightFor(fontSize);
-      lines = wrapText(content, charsFor(fontSize), maxLines);
+      lines = layoutText(content, charsFor(fontSize), maxLines);
     }
 
     if (!fits()) {
@@ -221,7 +396,7 @@ function renderText(element: StoryElement): string {
         1,
         Math.floor((height - fontSize) / lineHeight) + 1,
       );
-      lines = wrapText(content, charsFor(fontSize), availableLines);
+      lines = layoutText(content, charsFor(fontSize), availableLines);
     }
   }
 
@@ -255,7 +430,41 @@ function renderText(element: StoryElement): string {
   `;
 
   lines.forEach((line, idx) => {
-    svg += `<tspan x="${textX}" dy="${idx === 0 ? 0 : lineHeight}">${escapeXml(line)}</tspan>`;
+    const runs: InlineRun[] = [];
+    if (line.prefix) {
+      runs.push({
+        text: line.prefix,
+        bold: false,
+        italic: line.quote === true,
+      });
+    }
+    for (const run of line.runs) {
+      runs.push({ ...run, italic: run.italic || line.quote === true });
+    }
+    if (line.suffix) {
+      runs.push({
+        text: line.suffix,
+        bold: false,
+        italic: line.quote === true,
+      });
+    }
+
+    const plain =
+      runs.length === 1 && !runs[0]!.bold && !runs[0]!.italic
+        ? runs[0]!.text
+        : null;
+    const tspans = runs
+      .map((run) => {
+        const attrs = `${run.bold ? ' font-weight="700"' : ""}${
+          run.italic ? ' font-style="italic"' : ""
+        }`;
+        return `<tspan${attrs}>${escapeXml(run.text)}</tspan>`;
+      })
+      .join("");
+
+    svg += `<tspan x="${textX}" dy="${idx === 0 ? 0 : lineHeight}">${
+      plain !== null ? escapeXml(plain) : tspans
+    }</tspan>`;
   });
 
   svg += `</text>`;
@@ -397,6 +606,11 @@ export function renderStoryDocumentToSvg(
 
       case "shape": {
         elementsSvg += renderShape(el);
+        break;
+      }
+
+      case "avatar": {
+        elementsSvg += renderAvatar(el);
         break;
       }
 

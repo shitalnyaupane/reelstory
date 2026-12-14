@@ -1,8 +1,9 @@
-import type {
-  FilmActivity,
-  Movie,
-  StoryDocument,
-  StoryElement,
+import {
+  letterboxdAvatarUrl,
+  type FilmActivity,
+  type Movie,
+  type StoryDocument,
+  type StoryElement,
 } from "@reelstory/validation";
 import { movieBackdropUrl, moviePosterUrl } from "@reelstory/movie-providers";
 import {
@@ -11,6 +12,7 @@ import {
   type CinematicLayoutId,
 } from "@reelstory/ui-tokens";
 import { computePosterGlowPalette } from "./poster-glow";
+import { reviewFontFamily, reviewTextAlign } from "./review-format";
 
 export type StoryPaletteId = "noir" | "film-stock" | "midnight" | "poster-glow";
 
@@ -124,7 +126,11 @@ export function backdropElement(
   scrim: "bottom" | "both" | "none" = "bottom",
   height: number = STORY_CANVAS.height,
 ): StoryElement {
-  const backdropUrl = movieBackdropUrl(movie, "preview") ?? "";
+  const backdropUrl = movieBackdropUrl(movie, "preview");
+  const posterFallbackUrl = backdropUrl
+    ? null
+    : moviePosterUrl(movie, "preview");
+  const imageUrl = backdropUrl ?? posterFallbackUrl ?? "";
   const background =
     typeof paletteOrBg === "string" ? paletteOrBg : paletteOrBg.background;
   return {
@@ -138,11 +144,12 @@ export function backdropElement(
       rotation: 0,
       zIndex: 0,
     },
-    style: { fill: backdropUrl ? "#000000" : background },
-    content: backdropUrl,
+    style: { fill: imageUrl ? "#000000" : background },
+    content: imageUrl,
     metadata: {
-      backdropPath: movie.backdropPath ?? null,
-      scrim: backdropUrl ? scrim : "none",
+      ...(backdropUrl ? { backdropPath: movie.backdropPath ?? null } : {}),
+      scrim: imageUrl ? scrim : "none",
+      ...(posterFallbackUrl ? { dim: 0.45 } : {}),
     },
   };
 }
@@ -259,13 +266,33 @@ function editorialMeta(movie: Movie): string {
   return [movie.director, movie.releaseYear].filter(Boolean).join(", ");
 }
 
-function reviewerName(activity: FilmActivity): string {
+function reviewerName(activity: FilmActivity): string | null {
+  if (activity.letterboxdUsername) return activity.letterboxdUsername;
   const match = activity.source?.match(/@([A-Za-z0-9_.-]+)/);
-  return match?.[1] ?? "you";
+  return match?.[1] ?? null;
+}
+
+function avatarElement(
+  username: string,
+  rect: StoryElement["rect"],
+  palette: CinematicPalette,
+): StoryElement {
+  return {
+    id: "el-avatar",
+    type: "avatar",
+    rect: { ...rect, rotation: 0, zIndex: 5 },
+    style: { fill: palette.ink },
+    content: letterboxdAvatarUrl(username),
+    metadata: {
+      initial: username.charAt(0).toUpperCase(),
+      initialColor: palette.paper,
+    },
+  };
 }
 
 function reviewerAttribution(activity: FilmActivity): string {
-  return `by ${reviewerName(activity)}`;
+  const name = reviewerName(activity);
+  return name ? `by ${name}` : "";
 }
 
 function buildPosterLayout(
@@ -344,7 +371,9 @@ function buildPosterLayout(
         letterSpacing: "0.24em",
         textAlign: "center",
       },
-      `REVIEWED BY ${reviewerName(activity).toUpperCase()}`,
+      reviewerName(activity)
+        ? `REVIEWED BY ${reviewerName(activity)!.toUpperCase()}`
+        : `REVIEW • ${formatDate(activity)}`,
     ),
     textElement(
       "el-footer",
@@ -411,10 +440,11 @@ function buildSideReviewLayout(
       { x: 120, y: 1255, width: 840, height: 280, rotation: 0, zIndex: 3 },
       {
         fill: palette.ink,
-        fontFamily: displayFont,
+        fontFamily: reviewFontFamily(activity, displayFont),
         fontStyle: "italic",
         fontSize: 34,
         lineHeight: 1.42,
+        textAlign: reviewTextAlign(activity, "left"),
       },
       reviewText,
       { lineHeightRatio: 1.42, autoFit: true },
@@ -530,10 +560,11 @@ function buildHalfAndHalfLayout(
       { x: 100, y: 1250, width: 880, height: 285, rotation: 0, zIndex: 3 },
       {
         fill: palette.ink,
-        fontFamily: displayFont,
+        fontFamily: reviewFontFamily(activity, displayFont),
         fontStyle: "italic",
         fontSize: 36,
         lineHeight: 1.42,
+        textAlign: reviewTextAlign(activity, "left"),
       },
       reviewText,
       { lineHeightRatio: 1.42, autoFit: true },
@@ -599,6 +630,17 @@ function buildReviewCardLayout(
   );
   if (stars) elements.push(stars);
 
+  const reviewer = reviewerName(activity);
+  if (reviewer) {
+    elements.push(
+      avatarElement(
+        reviewer,
+        { x: 90, y: 1234, width: 28, height: 28, rotation: 0, zIndex: 5 },
+        palette,
+      ),
+    );
+  }
+
   elements.push(
     dividerElement(
       "el-divider",
@@ -610,27 +652,40 @@ function buildReviewCardLayout(
       { x: 150, y: 780, width: 780, height: 390, rotation: 0, zIndex: 4 },
       {
         fill: palette.ink,
-        fontFamily: bodyFont,
+        fontFamily: reviewFontFamily(activity, bodyFont),
         fontSize: 31,
         lineHeight: 1.55,
-        textAlign: "center",
+        textAlign: reviewTextAlign(activity, "center"),
       },
       reviewText,
       { lineHeightRatio: 1.55, autoFit: true },
     ),
-    textElement(
-      "el-date-header",
-      { x: 90, y: 1240, width: 900, height: 26, rotation: 0, zIndex: 4 },
-      {
-        fill: palette.text,
-        opacity: 0.78,
-        fontFamily: monoFont,
-        fontSize: 17,
-        letterSpacing: "0.22em",
-        textAlign: "center",
-      },
-      `REVIEWED BY ${reviewerName(activity).toUpperCase()} • ${formatDate(activity)}`,
-    ),
+    reviewer
+      ? textElement(
+          "el-reviewer",
+          { x: 126, y: 1240, width: 600, height: 26, rotation: 0, zIndex: 4 },
+          {
+            fill: palette.text,
+            opacity: 0.78,
+            fontFamily: monoFont,
+            fontSize: 17,
+            letterSpacing: "0.08em",
+          },
+          `@${reviewer} • ${formatDate(activity)}`,
+        )
+      : textElement(
+          "el-date-header",
+          { x: 90, y: 1240, width: 900, height: 26, rotation: 0, zIndex: 4 },
+          {
+            fill: palette.text,
+            opacity: 0.78,
+            fontFamily: monoFont,
+            fontSize: 17,
+            letterSpacing: "0.22em",
+            textAlign: "center",
+          },
+          `REVIEW • ${formatDate(activity)}`,
+        ),
     textElement(
       "el-footer",
       { x: 90, y: 1290, width: 900, height: 24, rotation: 0, zIndex: 4 },

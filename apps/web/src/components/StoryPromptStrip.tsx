@@ -22,17 +22,17 @@ export function StoryPromptStrip({ item, onCreateStory }: StoryPromptStripProps)
   return (
     <section
       aria-label="Latest watch story prompt"
-      className="w-full bg-surface border border-line rounded-md p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all duration-300 hover:border-line/80 shadow-level0"
+      className="flex flex-col gap-5 border-b border-line pb-8 sm:flex-row sm:items-center sm:justify-between"
     >
-      <div className="flex items-center gap-4 min-w-0">
-        <div className="relative w-14 h-20 rounded-sm overflow-hidden bg-elev border border-white/10 shrink-0 shadow-sm">
+      <div className="flex min-w-0 items-center gap-5">
+        <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-sm border border-rule bg-elev">
           {posterUrl ? (
             <img
               src={posterUrl}
               alt={`Poster for ${movie.title}${movie.releaseYear ? ` (${movie.releaseYear})` : ''}`}
-              width={56}
-              height={80}
-              className="w-full h-full object-cover"
+              width={64}
+              height={96}
+              className="h-full w-full object-cover"
             />
           ) : (
             <span className="flex h-full items-center justify-center px-1 text-center text-[9px] text-muted">
@@ -41,40 +41,43 @@ export function StoryPromptStrip({ item, onCreateStory }: StoryPromptStripProps)
           )}
         </div>
 
-        <div className="flex flex-col min-w-0">
-          <span className="font-body text-xs tracking-eyebrow uppercase text-accent font-medium mb-1">
-            {dateLabel}
-          </span>
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <h3 className="font-display text-xl sm:text-2xl font-semibold text-text truncate">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs text-muted">{dateLabel}</span>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h3 className="truncate font-display text-2xl font-medium leading-tight text-text sm:text-3xl">
               {movie.title}
             </h3>
-            <span className="font-mono text-xs text-muted tracking-wide">
+            <span className="font-mono text-[11px] text-muted">
               {movie.releaseYear ?? 'Year unavailable'}
-              {movie.director ? ` • ${movie.director}` : ''}
             </span>
+            {movie.director && (
+              <span className="text-xs text-muted">{movie.director}</span>
+            )}
           </div>
           {activity.rating && (
-            <div className="flex items-center gap-1.5 mt-1" aria-label={`Rating: ${activity.rating} out of 5 stars`}>
+            <div
+              className="flex items-center gap-1.5"
+              aria-label={`Rating: ${activity.rating} out of 5 stars`}
+            >
               <div className="flex text-accent" aria-hidden="true">
                 {[...Array(5)].map((_, i) => (
                   <Star
                     key={i}
-                    className={`w-3.5 h-3.5 ${
+                    className={`h-3.5 w-3.5 ${
                       i < Math.floor(activity.rating!)
                         ? 'fill-accent text-accent'
                         : i < activity.rating!
-                        ? 'fill-accent/50 text-accent'
-                        : 'text-muted/30'
+                          ? 'fill-accent/50 text-accent'
+                          : 'text-muted/30'
                     }`}
                   />
                 ))}
               </div>
-              <span className="font-mono text-xs text-accent font-medium">
+              <span className="font-mono text-[11px] font-medium text-accent">
                 {activity.rating.toFixed(1)}
               </span>
               {activity.reviewText && (
-                <span className="text-muted text-xs truncate max-w-[280px] sm:max-w-md hidden md:inline ml-2 italic">
+                <span className="ml-2 hidden max-w-[280px] truncate text-xs text-muted md:inline sm:max-w-md">
                   &ldquo;{activity.reviewText}&rdquo;
                 </span>
               )}
@@ -83,13 +86,14 @@ export function StoryPromptStrip({ item, onCreateStory }: StoryPromptStripProps)
         </div>
       </div>
 
-      <div className="sm:self-center shrink-0">
+      <div className="shrink-0 sm:self-center">
         <button
+          type="button"
           onClick={() => onCreateStory(item)}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-pill bg-accent hover:bg-accent-hover text-on-accent font-body font-semibold text-sm transition-all duration-200 shadow-accent focus-visible:outline-2 focus-visible:outline-accent active:scale-[0.98]"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-pill bg-accent px-6 text-sm font-semibold text-on-accent shadow-accent transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-accent sm:w-auto"
         >
-          <Clapperboard className="w-4 h-4" aria-hidden="true" />
-          <span>Turn into Story</span>
+          <Clapperboard className="h-4 w-4" aria-hidden="true" />
+          <span>Turn into story</span>
         </button>
       </div>
     </section>

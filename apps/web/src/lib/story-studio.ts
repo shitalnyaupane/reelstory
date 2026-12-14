@@ -1,25 +1,18 @@
-import type { FilmActivity, Movie } from "@reelstory/validation";
+import type { FilmActivity, Movie, ReviewStyle } from "@reelstory/validation";
 import type { FilmWithActivity } from "../data/mockFilms";
 import { fallbackActivityForMovie } from "./film-activity";
-
-export const STUDIO_REVIEW_MAX_LENGTH = 260;
 
 export interface StudioReviewState {
   filmKey: string;
   draft: string;
   preview: string;
+  draftStyle: ReviewStyle;
+  previewStyle: ReviewStyle;
 }
 
 export interface StudioSelection {
   film: FilmWithActivity;
   mode: "single";
-}
-
-export function clampReview(
-  text: string,
-  maxLength: number = STUDIO_REVIEW_MAX_LENGTH,
-): string {
-  return text.length > maxLength ? text.slice(0, maxLength) : text;
 }
 
 export function filmKey(film: FilmWithActivity): string {
@@ -30,35 +23,79 @@ export function reviewForFilm(film: FilmWithActivity): string {
   return film.activity.reviewText ?? "";
 }
 
+export function reviewStyleForFilm(film: FilmWithActivity): ReviewStyle {
+  return film.activity.reviewStyle ?? {};
+}
+
+export function isStudioReviewDirty(state: StudioReviewState): boolean {
+  return (
+    state.draft !== state.preview ||
+    state.draftStyle.align !== state.previewStyle.align ||
+    state.draftStyle.font !== state.previewStyle.font
+  );
+}
+
+export function previewMatchesFilm(
+  state: StudioReviewState,
+  film: FilmWithActivity,
+): boolean {
+  return (
+    state.preview === reviewForFilm(film) &&
+    state.previewStyle.align === film.activity.reviewStyle?.align &&
+    state.previewStyle.font === film.activity.reviewStyle?.font
+  );
+}
+
 export function applyReview(
   film: FilmWithActivity,
   review: string,
+  style: ReviewStyle = reviewStyleForFilm(film),
 ): FilmWithActivity {
-  return {
-    ...film,
-    activity: {
-      ...film.activity,
-      reviewText: clampReview(review),
-    },
-  };
+  const activity: FilmActivity = { ...film.activity, reviewText: review };
+
+  if (style.align || style.font) {
+    activity.reviewStyle = { ...style };
+  } else {
+    delete activity.reviewStyle;
+  }
+
+  return { ...film, activity };
 }
 
 export function openStudioReview(film: FilmWithActivity): StudioReviewState {
   const review = reviewForFilm(film);
-  return { filmKey: filmKey(film), draft: review, preview: review };
+  const style = reviewStyleForFilm(film);
+  return {
+    filmKey: filmKey(film),
+    draft: review,
+    preview: review,
+    draftStyle: { ...style },
+    previewStyle: { ...style },
+  };
 }
 
 export function editStudioReview(
   state: StudioReviewState,
   text: string,
 ): StudioReviewState {
-  return { ...state, draft: clampReview(text) };
+  return { ...state, draft: text };
+}
+
+export function editStudioReviewStyle(
+  state: StudioReviewState,
+  style: ReviewStyle,
+): StudioReviewState {
+  return { ...state, draftStyle: { ...state.draftStyle, ...style } };
 }
 
 export function commitStudioReview(
   state: StudioReviewState,
 ): StudioReviewState {
-  return { ...state, preview: state.draft };
+  return {
+    ...state,
+    preview: state.draft,
+    previewStyle: { ...state.draftStyle },
+  };
 }
 
 export function addMovieToLibrary(
@@ -113,10 +150,16 @@ export function saveReviewForMovie(
   const existing = activities.find(
     (activity) => activity.id === film.activity.id,
   );
-  const nextActivity = {
+  const nextActivity: FilmActivity = {
     ...(existing ?? film.activity),
-    reviewText: clampReview(film.activity.reviewText ?? ""),
+    reviewText: film.activity.reviewText ?? "",
   };
+
+  if (film.activity.reviewStyle?.align || film.activity.reviewStyle?.font) {
+    nextActivity.reviewStyle = { ...film.activity.reviewStyle };
+  } else {
+    delete nextActivity.reviewStyle;
+  }
 
   if (!existing) return [nextActivity, ...activities];
   return activities.map((activity) =>

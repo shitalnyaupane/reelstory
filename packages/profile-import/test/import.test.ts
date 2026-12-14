@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'bun:test';
 import {
+  isLetterboxdShortLink,
   normalizeLetterboxdInput,
   parseLetterboxdRss,
   parseLetterboxdCsvText,
   mergeImportedLibrary,
+  resolveLetterboxdShortLink,
 } from '../src';
 
 describe('Letterboxd URL Normalizer', () => {
@@ -20,11 +22,62 @@ describe('Letterboxd URL Normalizer', () => {
     expect(res.rssUrl).toBe('https://letterboxd.com/cinemaphile/rss/');
   });
 
+  it('normalizes review URLs to the member profile', () => {
+    const res = normalizeLetterboxdInput(
+      'https://letterboxd.com/cineast/film/past-lives/'
+    );
+    expect(res.username).toBe('cineast');
+    expect(res.rssUrl).toBe('https://letterboxd.com/cineast/rss/');
+  });
+
+  it('rejects film URLs instead of treating "film" as a username', () => {
+    expect(() =>
+      normalizeLetterboxdInput('https://letterboxd.com/film/past-lives/')
+    ).toThrow();
+  });
+
   it('normalizes full profile URL with trailing slash', () => {
     const res = normalizeLetterboxdInput('https://letterboxd.com/davidehrlich/');
     expect(res.username).toBe('davidehrlich');
     expect(res.profileUrl).toBe('https://letterboxd.com/davidehrlich/');
     expect(res.rssUrl).toBe('https://letterboxd.com/davidehrlich/rss/');
+  });
+});
+
+describe('Letterboxd Short Links', () => {
+  it('detects boxd.it links', () => {
+    expect(isLetterboxdShortLink('https://boxd.it/53rbr')).toBe(true);
+    expect(isLetterboxdShortLink('boxd.it/53rbr')).toBe(true);
+    expect(isLetterboxdShortLink('https://letterboxd.com/cineast/')).toBe(false);
+  });
+
+  it('resolves a short link to the canonical Letterboxd URL', async () => {
+    const fakeFetch = (async () => ({
+      ok: true,
+      status: 200,
+      url: 'https://letterboxd.com/cineast/film/past-lives/',
+    })) as unknown as typeof fetch;
+
+    const resolved = await resolveLetterboxdShortLink('https://boxd.it/53rbr', fakeFetch);
+
+    expect(resolved).toBe('https://letterboxd.com/cineast/film/past-lives/');
+    expect(normalizeLetterboxdInput(resolved).username).toBe('cineast');
+  });
+
+  it('throws when the short link cannot be resolved', async () => {
+    const fakeFetch = (async () => ({
+      ok: false,
+      status: 404,
+      url: '',
+    })) as unknown as typeof fetch;
+
+    await expect(resolveLetterboxdShortLink('https://boxd.it/unknown', fakeFetch)).rejects.toThrow(
+      'Unable to resolve Letterboxd short link'
+    );
+  });
+
+  it('leaves regular usernames untouched', async () => {
+    await expect(resolveLetterboxdShortLink('cineast')).resolves.toBe('cineast');
   });
 });
 

@@ -124,8 +124,8 @@ export function StoryCardPreview({
   };
 
   return (
-    <div className="relative flex flex-col items-center gap-3">
-      <div className="relative w-full max-w-[340px] aspect-[9/16] rounded-lg overflow-hidden border border-line shadow-level2 flex flex-col bg-bg">
+    <div className="relative flex w-full flex-col items-center gap-4">
+      <div className="relative flex aspect-[9/16] w-full max-w-[340px] flex-col overflow-hidden rounded-sm border border-rule bg-bg shadow-level2">
         <div
           className="w-full h-full flex items-center justify-center pointer-events-none select-none"
           dangerouslySetInnerHTML={{ __html: svgString }}
@@ -134,10 +134,10 @@ export function StoryCardPreview({
         <button
           type="button"
           onClick={() => setShowSafeZones((prev) => !prev)}
-          className={`absolute bottom-3 right-3 px-2 py-1 rounded font-mono text-[9px] uppercase tracking-wider backdrop-blur-md transition-colors ${
+          className={`absolute bottom-3 right-3 min-h-8 rounded-sm border px-2 py-1 font-mono text-[10px] backdrop-blur-md transition-colors ${
             showSafeZones
-              ? 'bg-red-500/30 text-red-300 border border-red-500/50'
-              : 'bg-black/60 text-muted/70 hover:text-text border border-white/10'
+              ? 'border-accent/60 bg-accent/20 text-accent'
+              : 'border-white/15 bg-black/50 text-muted hover:text-text'
           }`}
           title={`Toggle Instagram Safe Zones (${storyDoc.canvas.safeZones.top}px top & ${storyDoc.canvas.safeZones.bottom}px bottom)`}
         >
@@ -145,16 +145,19 @@ export function StoryCardPreview({
         </button>
       </div>
 
-      <div className="w-full max-w-[340px] flex items-center justify-between gap-2">
-        <span className="font-mono text-xs text-muted">
-          {storyDoc.canvas.width} × {storyDoc.canvas.height} • 9:16 Story
+      <div className="flex w-full max-w-[340px] items-center justify-between gap-3">
+        <span className="flex items-baseline gap-3 font-mono text-[11px] text-muted">
+          <span>
+            {storyDoc.canvas.width} × {storyDoc.canvas.height}
+          </span>
+          <span className="font-body">9:16 story</span>
         </span>
 
         <button
           type="button"
           onClick={handleExport}
           disabled={isExporting}
-          className="px-3.5 py-1.5 rounded-pill bg-accent hover:bg-accent-hover text-on-accent font-semibold text-xs transition-all shadow-accent disabled:opacity-50 inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-accent active:scale-95"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-pill bg-accent px-4 text-xs font-semibold text-on-accent shadow-accent transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
           title="Download full 1080x1920 PNG for Instagram Story"
         >
           {isExporting ? (
@@ -186,7 +189,7 @@ export function StoryCardPreview({
           aria-expanded={isPrepareOpen}
           aria-controls="prepare-for-instagram-panel"
           onClick={() => dispatchPrepare({ type: 'toggle' })}
-          className="group flex min-h-11 w-full items-center gap-2 rounded-sm border border-accent/40 bg-surface px-3.5 text-sm font-semibold text-accent hover:border-accent/70 hover:shadow-[0_0_22px_-8px_var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-safe:transition-[border-color,box-shadow,transform] motion-safe:duration-200 motion-safe:ease-out motion-safe:active:scale-[0.98]"
+          className="group flex min-h-11 w-full items-center gap-2 rounded-sm border border-accent/40 bg-transparent px-3.5 text-sm font-medium text-accent hover:border-accent/70 hover:shadow-[0_0_22px_-8px_var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-safe:transition-[border-color,box-shadow,transform] motion-safe:duration-200 motion-safe:ease-out motion-safe:active:scale-[0.98]"
         >
           <InstagramIcon className="h-[18px] w-[18px] shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:-rotate-6" />
           <span>Prepare for Instagram</span>

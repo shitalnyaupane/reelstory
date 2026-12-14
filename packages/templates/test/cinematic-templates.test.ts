@@ -225,7 +225,7 @@ describe("cinematic templates", () => {
     }
   });
 
-  it("falls back to by you when no Letterboxd handle is available", () => {
+  it("omits the reviewer attribution when no Letterboxd handle is available", () => {
     const document = buildSingleFilmDocument(movie, activity, {
       layout: "half-and-half",
       templateId: "film-stock",
@@ -234,7 +234,29 @@ describe("cinematic templates", () => {
     expect(
       document.elements.find((element) => element.id === "el-reviewer")
         ?.content,
-    ).toBe("by you");
+    ).toBe("");
+  });
+
+  it("adds the Letterboxd avatar and username to the review card", () => {
+    const handleActivity: FilmActivity = {
+      ...activity,
+      letterboxdUsername: "elextr",
+    };
+    const document = buildSingleFilmDocument(movie, handleActivity, {
+      layout: "review-card",
+      templateId: "noir",
+    });
+
+    const avatar = document.elements.find(
+      (element) => element.id === "el-avatar",
+    );
+    expect(avatar?.type).toBe("avatar");
+    expect(avatar?.content).toBe("https://letterboxd.com/elextr/avatar/70/");
+
+    const reviewer = document.elements.find(
+      (element) => element.id === "el-reviewer",
+    );
+    expect(reviewer?.content).toContain("@elextr");
   });
 
   it("asks the renderer to fit long reviews and uppercase the half-and-half title", () => {
@@ -341,9 +363,7 @@ describe("cinematic templates", () => {
         { layout, templateId: "noir" },
       );
       expect(
-        withoutBackdrop.elements.find(
-          (element) => element.type === "backdrop",
-        ),
+        withoutBackdrop.elements.find((element) => element.type === "backdrop"),
       ).toBeUndefined();
     });
   }

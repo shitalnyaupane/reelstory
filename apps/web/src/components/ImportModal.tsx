@@ -12,12 +12,18 @@ import {
   Info,
 } from 'lucide-react';
 import {
-  normalizeLetterboxdInput,
   parseLetterboxdRss,
   parseLetterboxdExport,
   mergeImportedLibrary,
 } from '@reelstory/profile-import';
-import type { Movie, FilmActivity } from '@reelstory/validation';
+import {
+  letterboxdFilmSlugToTitle,
+  type LetterboxdResolveResponse,
+  type Movie,
+  type FilmActivity,
+  type TmdbMovie,
+} from '@reelstory/validation';
+import { TmdbClient } from '@reelstory/movie-providers';
 
 interface ImportModalProps {
   isOpen: boolean;
@@ -27,8 +33,14 @@ interface ImportModalProps {
   onImportComplete: (
     mergedMovies: Movie[],
     mergedActivities: FilmActivity[],
-    summary: { newCount: number; skippedCount: number; source: string }
+    summary: {
+      newCount: number;
+      skippedCount: number;
+      source: string;
+      profile?: { username: string; letterboxdUrl: string; avatarUrl?: string };
+    }
   ) => void;
+  onPullFilm: (movie: TmdbMovie) => Promise<void>;
 }
 
 export function ImportModal({
@@ -37,6 +49,7 @@ export function ImportModal({
   existingMovies,
   existingActivities,
   onImportComplete,
+  onPullFilm,
 }: ImportModalProps) {
   const [activeTab, setActiveTab] = useState<'rss' | 'csv'>('rss');
   const [profileInput, setProfileInput] = useState('');
@@ -47,6 +60,42 @@ export function ImportModal({
 
   if (!isOpen) return null;
 
+  const pullLetterboxdFilm = async (resolved: LetterboxdResolveResponse) => {
+    const client = new TmdbClient();
+    const film = resolved.film ?? {};
+    let details: TmdbMovie | null = null;
+
+    if (film.tmdbId) {
+      details = await client.getMovieDetails(film.tmdbId);
+    } else {
+      const query =
+        film.title ||
+        (resolved.filmSlug ? letterboxdFilmSlugToTitle(resolved.filmSlug) : '');
+      if (!query) {
+        throw new Error('Could not read a film title from that Letterboxd link.');
+      }
+      const search = await client.searchMovies({
+        query,
+        page: 1,
+        ...(film.year ? { year: film.year } : {}),
+      });
+      details = search.results[0] ?? null;
+    }
+
+    if (!details) {
+      throw new Error('No matching film found on TMDB.');
+    }
+
+    await onPullFilm(details);
+    setSuccessInfo(
+      `Pulled "${details.title}"${details.releaseYear ? ` (${details.releaseYear})` : ''} into your library.`
+    );
+    setTimeout(() => {
+      onClose();
+      setSuccessInfo(null);
+    }, 2200);
+  };
+
   const handleRssSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profileInput.trim()) return;
@@ -56,25 +105,50 @@ export function ImportModal({
     setSuccessInfo(null);
 
     try {
-      const normalized = normalizeLetterboxdInput(profileInput);
+      const input = profileInput.trim();
+
+      const resolveRes = await fetch(
+        `/api/letterboxd-resolve?url=${encodeURIComponent(input)}`
+      );
+      const resolvedJson = await resolveRes.json().catch(() => ({}));
+
+      if (!resolveRes.ok) {
+        throw new Error(
+          resolvedJson.error || `Could not resolve "${input}".`
+        );
+      }
+
+      const resolved = resolvedJson as LetterboxdResolveResponse;
+
+      if (resolved.kind === 'film') {
+        await pullLetterboxdFilm(resolved);
+        return;
+      }
+
+      const username = resolved.username ?? input.replace(/^@/, '').trim();
 
       const res = await fetch(
-        `/api/letterboxd-rss?username=${encodeURIComponent(normalized.username)}`
+        `/api/letterboxd-rss?username=${encodeURIComponent(username)}`
       );
 
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
         throw new Error(
-          errJson.error || `Unable to fetch Letterboxd feed for "${normalized.username}".`
+          errJson.error || `Unable to fetch Letterboxd feed for "${username}".`
         );
       }
 
+      const usernameHeader = res.headers.get('X-Letterboxd-Username');
+      const feedUsername = usernameHeader
+        ? decodeURIComponent(usernameHeader)
+        : username;
+
       const xmlText = await res.text();
-      const parsed = parseLetterboxdRss(xmlText, normalized.username);
+      const parsed = parseLetterboxdRss(xmlText, feedUsername);
 
       if (parsed.activities.length === 0) {
         throw new Error(
-          `No recent movie activity found in @${normalized.username}'s public feed.`
+          `No recent movie activity found in @${feedUsername}'s public feed.`
         );
       }
 
@@ -86,13 +160,18 @@ export function ImportModal({
       );
 
       setSuccessInfo(
-        `Imported ${parsed.totalParsed} recent items from @${normalized.username} (${merged.newActivitiesCount} new added, ${merged.duplicateActivitiesSkipped} already in library).`
+        `Imported ${parsed.totalParsed} recent items from @${feedUsername} (${merged.newActivitiesCount} new added, ${merged.duplicateActivitiesSkipped} already in library).`
       );
 
       onImportComplete(merged.mergedMovies, merged.mergedActivities, {
         newCount: merged.newActivitiesCount,
         skippedCount: merged.duplicateActivitiesSkipped,
-        source: `@${normalized.username} (Letterboxd RSS)`,
+        source: `@${feedUsername} (Letterboxd RSS)`,
+        profile: {
+          username: feedUsername,
+          letterboxdUrl: `https://letterboxd.com/${feedUsername}/`,
+          avatarUrl: `https://letterboxd.com/${feedUsername}/avatar/70/`,
+        },
       });
 
       setTimeout(() => {
@@ -166,30 +245,27 @@ export function ImportModal({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-xl bg-surface border border-line rounded-lg p-6 sm:p-8 shadow-level2 flex flex-col gap-6"
+        className="relative flex w-full max-w-xl flex-col gap-6 rounded-md border border-line bg-surface p-6 shadow-level2 sm:p-8"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           onClick={onClose}
           aria-label="Close dialog"
-          className="absolute top-5 right-5 p-2 rounded-sm text-muted hover:text-text hover:bg-elev transition-colors focus-visible:outline-2 focus-visible:outline-accent"
+          className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <div>
-          <span className="font-body text-xs tracking-eyebrow uppercase text-accent font-medium mb-1 block">
-            Import Movie Library
-          </span>
-          <h2 id="import-dialog-title" className="font-display text-3xl font-semibold text-text">
-            Add Letterboxd Activity
+        <div className="max-w-md">
+          <h2 id="import-dialog-title" className="font-display text-3xl font-medium text-text sm:text-4xl">
+            Add Letterboxd activity
           </h2>
-          <p className="text-muted text-sm mt-1">
-            Choose your preferred import method. Both feed into your unified private local library.
+          <p className="mt-2 text-sm text-muted">
+            Choose an import method. Both feed your private local library.
           </p>
         </div>
 
-        <div className="flex border-b border-line gap-4">
+        <div className="flex gap-6 border-b border-line">
           <button
             type="button"
             onClick={() => {
@@ -224,26 +300,26 @@ export function ImportModal({
 
         {activeTab === 'rss' && (
           <div className="flex flex-col gap-4">
-            <div className="bg-elev/60 border border-line rounded-md p-3.5 flex items-start gap-3 text-xs text-muted leading-relaxed">
-              <Info className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+            <div className="flex items-start gap-3 border-l-2 border-accent/40 pl-4 text-xs leading-relaxed text-muted">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
               <span>
-                <strong>Quick Sync:</strong> Imports your most recent ~50 watches, ratings, and reviews from your public Letterboxd RSS feed without needing a file export.
+                <strong>Quick sync:</strong> Imports your most recent ~50 watches, ratings, and reviews from your public Letterboxd RSS feed without needing a file export.
               </span>
             </div>
 
             <form onSubmit={handleRssSubmit} className="flex flex-col gap-3">
-              <label htmlFor="modal-profile-input" className="text-xs font-mono uppercase tracking-wider text-muted">
-                Letterboxd Profile URL or Username
+              <label htmlFor="modal-profile-input" className="text-xs font-medium text-muted">
+                Letterboxd profile, review, or film URL
               </label>
               <div className="flex items-center gap-2">
                 <input
                   id="modal-profile-input"
                   type="text"
-                  placeholder="letterboxd.com/username/ or username"
+                  placeholder="Profile, review, or film URL (letterboxd.com or boxd.it)"
                   value={profileInput}
                   onChange={(e) => setProfileInput(e.target.value)}
                   disabled={isLoading}
-                  className="flex-1 px-4 py-3 rounded-pill bg-elev border border-line text-text placeholder:text-muted/50 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
+                  className="min-h-11 flex-1 rounded-sm border border-line bg-elev px-4 py-3 text-sm text-text placeholder:text-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 />
                 <button
                   type="submit"
@@ -269,10 +345,10 @@ export function ImportModal({
 
         {activeTab === 'csv' && (
           <div className="flex flex-col gap-4">
-            <div className="bg-elev/60 border border-line rounded-md p-3.5 flex items-start gap-3 text-xs text-muted leading-relaxed">
-              <Info className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+            <div className="flex items-start gap-3 border-l-2 border-accent/40 pl-4 text-xs leading-relaxed text-muted">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
               <span>
-                <strong>Full History:</strong> Download your export data from{' '}
+                <strong>Full history:</strong> Download your export data from{' '}
                 <a
                   href="https://letterboxd.com/settings/data/"
                   target="_blank"
@@ -287,7 +363,7 @@ export function ImportModal({
 
             <div
               onClick={() => fileInputRef.current?.click()}
-              className="border-2 border-dashed border-line hover:border-accent rounded-md p-8 flex flex-col items-center justify-center gap-3 cursor-pointer bg-elev/30 hover:bg-elev/60 transition-colors text-center group"
+              className="group flex cursor-pointer flex-col items-center justify-center gap-3 rounded-sm border border-dashed border-line p-8 text-center transition-colors hover:border-accent hover:bg-elev/30"
             >
               <input
                 ref={fileInputRef}
@@ -297,7 +373,7 @@ export function ImportModal({
                 className="hidden"
                 disabled={isLoading}
               />
-              <div className="w-12 h-12 rounded-full bg-surface border border-line flex items-center justify-center group-hover:scale-110 transition-transform text-accent">
+              <div className="flex h-10 w-10 items-center justify-center text-accent transition-transform group-hover:scale-110">
                 {isLoading ? (
                   <Loader2 className="w-6 h-6 animate-spin" />
                 ) : (
@@ -305,7 +381,7 @@ export function ImportModal({
                 )}
               </div>
               <div>
-                <p className="font-body font-medium text-sm text-text">
+                <p className="text-sm font-medium text-text">
                   Click or drag and drop your Letterboxd export
                 </p>
                 <p className="font-mono text-xs text-muted mt-1">
@@ -317,14 +393,14 @@ export function ImportModal({
         )}
 
         {error && (
-          <div className="bg-error/10 border border-error/30 text-error rounded-md p-3.5 flex items-start gap-2.5 text-xs animate-fade-in">
+          <div className="flex items-start gap-2.5 rounded-sm border border-error/30 bg-error/10 p-3.5 text-xs text-error animate-fade-in">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
         {successInfo && (
-          <div className="bg-success/10 border border-success/30 text-success rounded-md p-3.5 flex items-start gap-2.5 text-xs animate-fade-in">
+          <div className="flex items-start gap-2.5 rounded-sm border border-success/30 bg-success/10 p-3.5 text-xs text-success animate-fade-in">
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{successInfo}</span>
           </div>

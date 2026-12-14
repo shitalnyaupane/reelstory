@@ -39,6 +39,7 @@ export function mergeImportedLibrary(
 
   const activityFingerprints = new Set<string>();
   const mergedActivities: FilmActivity[] = [];
+  const incomingById = new Map(incomingActivities.map((act) => [act.id, act]));
 
   for (const act of existingActivities) {
     const key = `${act.movieId}|${act.watchedDate || ''}|${act.rating ?? ''}`;
@@ -59,6 +60,19 @@ export function mergeImportedLibrary(
       activityFingerprints.add(key);
       mergedActivities.push(incAct);
       newActivitiesCount++;
+    }
+  }
+
+  for (let i = 0; i < mergedActivities.length; i++) {
+    const act = mergedActivities[i]!;
+    if (!act.letterboxdUsername) {
+      const incoming = incomingById.get(act.id);
+      if (incoming?.letterboxdUsername) {
+        mergedActivities[i] = {
+          ...act,
+          letterboxdUsername: incoming.letterboxdUsername,
+        };
+      }
     }
   }
 

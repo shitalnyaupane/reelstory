@@ -163,6 +163,56 @@ describe("story render modes", () => {
     expect(legacy).toContain('dy="50"');
   });
 
+  it("renders paragraphs, quotes, bullets and inline emphasis", () => {
+    const doc = fixtureDocument();
+    const element: StoryElement = {
+      id: "el-rich-text",
+      type: "text",
+      rect: { x: 100, y: 100, width: 800, height: 600, rotation: 0, zIndex: 1 },
+      style: { fontSize: 30, textAlign: "center" },
+      content:
+        "First paragraph.\n\n- one bullet\n- second bullet\n> quoted line with **bold** and *italic* words",
+      metadata: { maxCharsPerLine: 40 },
+    };
+
+    const svg = renderStoryDocumentToSvg({
+      ...doc,
+      elements: [...doc.elements, element],
+    });
+
+    expect(svg).toContain("First paragraph.");
+    expect(svg).toContain("one bullet");
+    expect(svg).toContain("second bullet");
+    expect(svg).toContain("•");
+    expect(svg).toContain("“");
+    expect(svg).toContain("”");
+    expect(svg).toContain("quoted line with");
+    expect(svg).toContain('font-weight="700"');
+    expect(svg).toContain('font-style="italic"');
+    expect(svg).toContain('text-anchor="middle"');
+  });
+
+  it("renders an avatar with an initial fallback and optional image", () => {
+    const doc = fixtureDocument();
+    const element: StoryElement = {
+      id: "el-avatar",
+      type: "avatar",
+      rect: { x: 10, y: 10, width: 40, height: 40, rotation: 0, zIndex: 1 },
+      style: { fill: "#111111" },
+      content: "https://example.com/avatar.jpg",
+      metadata: { initial: "S", initialColor: "#FFFFFF" },
+    };
+
+    const svg = renderStoryDocumentToSvg({
+      ...doc,
+      elements: [...doc.elements, element],
+    });
+
+    expect(svg).toContain("avatar-clip-el-avatar");
+    expect(svg).toContain(">S</text>");
+    expect(svg).toContain("https://example.com/avatar.jpg");
+  });
+
   it("uses contain for new poster elements and keeps legacy slice", () => {
     const doc = fixtureDocument();
     const containDoc: StoryDocument = {

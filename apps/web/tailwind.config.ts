@@ -20,7 +20,11 @@ const config: Config = {
         accent: {
           DEFAULT: 'var(--accent)',
           hover: 'var(--accent-hover)',
+          soft: 'var(--accent-soft)',
         },
+        paper: 'var(--paper)',
+        ink: 'var(--ink)',
+        rule: 'var(--rule)',
         'on-accent': 'var(--on-accent)',
         glow: 'var(--glow)',
         success: 'var(--success)',

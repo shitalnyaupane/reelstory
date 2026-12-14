@@ -3,12 +3,11 @@ import { buildSingleFilmDocument } from "@reelstory/templates";
 import type { FilmActivity, Movie } from "@reelstory/validation";
 import type { FilmWithActivity } from "../src/data/mockFilms";
 import {
-  STUDIO_REVIEW_MAX_LENGTH,
   addMovieToLibrary,
   applyReview,
-  clampReview,
   commitStudioReview,
   editStudioReview,
+  editStudioReviewStyle,
   openStudioReview,
   reviewForFilm,
   saveReviewForMovie,
@@ -192,13 +191,26 @@ describe("story studio review", () => {
     ).toBeUndefined();
   });
 
-  it("truncates a review above the maximum length", () => {
-    const tooLong = "x".repeat(STUDIO_REVIEW_MAX_LENGTH + 25);
+  it("keeps reviews of any length", () => {
+    const longReview = "x".repeat(5000);
 
-    expect(clampReview(tooLong)).toHaveLength(STUDIO_REVIEW_MAX_LENGTH);
-    expect(
-      editStudioReview(openStudioReview(film), tooLong).draft,
-    ).toHaveLength(STUDIO_REVIEW_MAX_LENGTH);
+    expect(editStudioReview(openStudioReview(film), longReview).draft).toBe(
+      longReview,
+    );
+  });
+
+  it("carries alignment and font into the preview and saved activity", () => {
+    let state = openStudioReview(film);
+    state = editStudioReview(state, "Centered words");
+    state = editStudioReviewStyle(state, { align: "center", font: "mono" });
+    state = commitStudioReview(state);
+
+    const nextFilm = applyReview(film, state.preview, state.previewStyle);
+    expect(nextFilm.activity.reviewStyle).toEqual({
+      align: "center",
+      font: "mono",
+    });
+    expect(nextFilm.activity.reviewText).toBe("Centered words");
   });
 
   it("updates the preview only when the draft is committed", () => {

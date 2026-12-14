@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseLetterboxdInput } from "./letterboxd";
 
 export const MovieSchema = z.object({
   id: z.string().min(1),
@@ -74,6 +75,21 @@ export const ActivitySourceSchema = z.enum([
 
 export type ActivitySource = z.infer<typeof ActivitySourceSchema>;
 
+export const ReviewAlignSchema = z.enum(["left", "center", "right"]);
+
+export type ReviewAlign = z.infer<typeof ReviewAlignSchema>;
+
+export const ReviewFontSchema = z.enum(["display", "body", "mono"]);
+
+export type ReviewFont = z.infer<typeof ReviewFontSchema>;
+
+export const ReviewStyleSchema = z.object({
+  align: ReviewAlignSchema.optional(),
+  font: ReviewFontSchema.optional(),
+});
+
+export type ReviewStyle = z.infer<typeof ReviewStyleSchema>;
+
 export const FilmActivitySchema = z.object({
   id: z.string().min(1),
   movieId: z.string().min(1),
@@ -86,6 +102,8 @@ export const FilmActivitySchema = z.object({
   like: z.boolean().default(false),
   tags: z.array(z.string()).default([]),
   source: ActivitySourceSchema,
+  letterboxdUsername: z.string().optional(),
+  reviewStyle: ReviewStyleSchema.optional(),
 });
 
 export type FilmActivity = z.infer<typeof FilmActivitySchema>;
@@ -108,19 +126,30 @@ export const ProfileInputSchema = z
   .string()
   .trim()
   .min(1, "Username or Letterboxd URL required")
-  .transform((val) => {
-    let cleaned = val.replace(/\/+$/, "");
-    if (cleaned.includes("letterboxd.com/")) {
-      const match = cleaned.match(/letterboxd\.com\/([a-zA-Z0-9_\-]+)/i);
-      if (match && match[1]) {
-        return {
-          username: match[1].toLowerCase(),
-          profileUrl: `https://letterboxd.com/${match[1].toLowerCase()}/`,
-          rssUrl: `https://letterboxd.com/${match[1].toLowerCase()}/rss/`,
-        };
-      }
+  .transform((val, ctx) => {
+    const parsed = parseLetterboxdInput(val);
+
+    if (parsed.kind === "film") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Film links are imported as films, not as a profile feed.",
+      });
+      return z.NEVER;
     }
-    const username = cleaned.replace(/^@/, "").toLowerCase();
+
+    if (parsed.kind === "unsupported") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Paste a Letterboxd profile, review, or film URL.",
+      });
+      return z.NEVER;
+    }
+
+    const username =
+      parsed.kind === "profile" || parsed.kind === "review"
+        ? parsed.username!.toLowerCase()
+        : val.replace(/^@/, "").toLowerCase();
+
     return {
       username,
       profileUrl: `https://letterboxd.com/${username}/`,
@@ -213,6 +242,7 @@ export type ElementStyle = z.infer<typeof ElementStyleSchema>;
 export const StoryElementTypeSchema = z.enum([
   "poster",
   "backdrop",
+  "avatar",
   "text",
   "rating_stars",
   "date_badge",

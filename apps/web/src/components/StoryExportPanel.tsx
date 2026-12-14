@@ -66,14 +66,14 @@ export function StoryExportPanel({
   };
 
   return (
-    <section className="flex flex-col gap-3" aria-label="Prepare for Instagram exports">
-      <p className="text-sm text-muted">
+    <section className="flex flex-col gap-4" aria-label="Prepare for Instagram exports">
+      <p className="text-sm leading-relaxed text-muted">
         Download the story, the background, or the transparent poster. Instagram
         cannot import a positioned sticker automatically, so you place the
         poster yourself in the story editor.
       </p>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col divide-y divide-line border-y border-line">
         {modes.map((mode) => {
           const disabled =
             Boolean(busyMode) ||
@@ -85,9 +85,15 @@ export function StoryExportPanel({
               onClick={() => runExport(mode)}
               disabled={disabled}
               aria-busy={busyMode === mode}
-              className="min-h-11 border border-accent px-4 text-left text-sm font-semibold text-accent hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-50"
+              className="group flex min-h-11 items-center justify-between gap-3 py-3 text-left text-sm text-text transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {busyMode === mode ? "Preparing…" : modeLabels[mode]}
+              <span>{busyMode === mode ? "Preparing…" : modeLabels[mode]}</span>
+              <span
+                aria-hidden="true"
+                className="font-mono text-[10px] text-muted group-hover:text-accent"
+              >
+                PNG
+              </span>
             </button>
           );
         })}
@@ -110,20 +116,20 @@ export function StoryExportPanel({
 
       {showSticker && (
         <fieldset>
-          <legend className="text-sm text-text">Poster sticker format</legend>
+          <legend className="text-xs text-muted">Poster sticker format</legend>
           <div className="mt-2 flex flex-col gap-2 sm:flex-row">
             {(
               [
-                ["cropped", "Cropped (5% padding)"],
-                ["full-canvas", "Full canvas (1080 × 1920)"],
+                ["cropped", "Cropped, 5% padding"],
+                ["full-canvas", "Full canvas, 1080 × 1920"],
               ] as const
             ).map(([value, label]) => (
               <label
                 key={value}
-                className={`flex min-h-11 cursor-pointer items-center gap-2 border px-3 text-sm ${
+                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-sm border px-3 text-sm transition-colors ${
                   stickerFormat === value
-                    ? "border-accent text-text"
-                    : "border-line text-muted"
+                    ? "border-accent bg-accent-soft text-text"
+                    : "border-line text-muted hover:border-muted"
                 }`}
               >
                 <input
@@ -151,7 +157,7 @@ export function StoryExportPanel({
       )}
 
       {message && (
-        <p role="status" className="border border-line bg-surface px-3 py-2 text-sm text-text">
+        <p role="status" className="border-l-2 border-accent pl-3 text-sm text-text">
           {message}
         </p>
       )}
@@ -159,7 +165,7 @@ export function StoryExportPanel({
       {warnings.length > 0 && (
         <div
           role="alert"
-          className="border border-amber-700 bg-amber-950/40 px-3 py-2 text-sm text-amber-100"
+          className="rounded-sm border border-amber-700 bg-amber-950/40 px-3 py-2 text-sm text-amber-100"
         >
           <p className="font-semibold">Export warning</p>
           <ul className="mt-1 list-disc pl-5">
@@ -173,7 +179,7 @@ export function StoryExportPanel({
       {error && (
         <p
           role="alert"
-          className="border border-red-700 bg-red-950/40 px-3 py-2 text-sm text-red-100"
+          className="rounded-sm border border-red-700 bg-red-950/40 px-3 py-2 text-sm text-red-100"
         >
           {error}
         </p>

@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { normalizeLetterboxdInput } from '@reelstory/profile-import';
+import {
+  normalizeLetterboxdInput,
+  resolveLetterboxdShortLink,
+} from '@reelstory/profile-import';
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -13,7 +16,8 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const { username, rssUrl } = normalizeLetterboxdInput(usernameOrUrl);
+    const resolvedInput = await resolveLetterboxdShortLink(usernameOrUrl);
+    const { username, rssUrl } = normalizeLetterboxdInput(resolvedInput);
 
     const response = await fetch(rssUrl, {
       headers: {
@@ -43,6 +47,7 @@ export async function GET(request: NextRequest) {
       headers: {
         'Content-Type': 'application/xml; charset=utf-8',
         'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+        'X-Letterboxd-Username': encodeURIComponent(username),
       },
     });
   } catch (err: any) {

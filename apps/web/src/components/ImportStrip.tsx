@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { ArrowRight, Link2, UploadCloud } from 'lucide-react';
 
 interface ImportStripProps {
@@ -11,8 +11,8 @@ interface ImportStripProps {
 export function ImportStrip({ onImportUrl, onUploadCsv }: ImportStripProps) {
   const [url, setUrl] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
     if (url.trim()) {
       onImportUrl(url.trim());
     }
@@ -21,22 +21,21 @@ export function ImportStrip({ onImportUrl, onUploadCsv }: ImportStripProps) {
   return (
     <section
       aria-label="Letterboxd profile import"
-      className="w-full rounded-md border border-dashed border-line bg-surface/30 p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-6"
+      className="flex flex-col gap-6 border-t border-line pt-8 md:flex-row md:items-end md:justify-between"
     >
-      <div className="flex flex-col gap-1 max-w-md">
-        <div className="flex items-center gap-2">
-          <Link2 className="w-4 h-4 text-accent" aria-hidden="true" />
-          <h3 className="font-display text-2xl font-medium text-text">
-            Import Letterboxd Activity
-          </h3>
-        </div>
-        <p className="text-muted text-sm leading-relaxed">
-          Paste your public profile link or RSS feed. Or drop your official Letterboxd data export zip to load your entire viewing history offline.
+      <div className="flex max-w-md flex-col gap-2">
+        <h3 className="flex items-center gap-2 font-display text-2xl font-medium text-text">
+          <Link2 className="h-4 w-4 text-accent" aria-hidden="true" />
+          Import Letterboxd activity
+        </h3>
+        <p className="text-sm leading-relaxed text-muted">
+          Paste your public profile link or RSS feed, or drop your official
+          Letterboxd export to load your history offline.
         </p>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <form onSubmit={handleSubmit} className="flex items-center gap-2 relative">
+      <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+        <form onSubmit={handleSubmit} className="flex items-center gap-2">
           <label htmlFor="letterboxd-url" className="sr-only">
             Letterboxd profile URL
           </label>
@@ -45,29 +44,25 @@ export function ImportStrip({ onImportUrl, onUploadCsv }: ImportStripProps) {
             type="url"
             placeholder="letterboxd.com/username/"
             value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            className="w-full sm:w-64 px-4 py-2.5 rounded-pill bg-surface border border-line text-text placeholder:text-muted/60 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
+            onChange={(event) => setUrl(event.target.value)}
+            className="w-full rounded-sm border border-line bg-surface px-3 py-2.5 text-sm text-text placeholder:text-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-64"
           />
           <button
             type="submit"
             aria-label="Import from profile URL"
-            className="px-4 py-2.5 rounded-pill bg-elev border border-line hover:border-muted text-text hover:text-accent font-medium text-sm inline-flex items-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-accent shrink-0"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-sm border border-line px-3.5 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
           >
             <span>Import</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </form>
-
-        <span className="text-muted/40 text-xs text-center hidden sm:inline" aria-hidden="true">
-          or
-        </span>
 
         <button
           type="button"
           onClick={onUploadCsv}
-          className="px-4 py-2.5 rounded-pill bg-transparent border border-line hover:border-muted text-muted hover:text-text font-medium text-sm inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-accent"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sm border border-line px-3.5 text-sm font-medium text-muted transition-colors hover:border-muted hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
         >
-          <UploadCloud className="w-4 h-4" aria-hidden="true" />
+          <UploadCloud className="h-4 w-4" aria-hidden="true" />
           <span>Upload CSV</span>
         </button>
       </div>

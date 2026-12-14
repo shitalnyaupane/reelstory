@@ -11,6 +11,7 @@ import {
 } from "@reelstory/ui-tokens";
 import { backdropElement, buildCinematicDocument } from "./cinematic-templates";
 import { computePosterGlowPalette } from "./poster-glow";
+import { reviewFontFamily, reviewTextAlign } from "./review-format";
 
 export type SingleFilmLayout =
   "spotlight" | "cinematic" | "review" | "minimal" | CinematicLayoutId;
@@ -69,8 +70,11 @@ export function buildSingleFilmDocument(
   const elements: StoryElement[] = [];
 
   if (
-    (layout === "spotlight" || layout === "cinematic" || layout === "minimal") &&
-    movieBackdropUrl(movie, "preview")
+    (layout === "spotlight" ||
+      layout === "cinematic" ||
+      layout === "minimal" ||
+      layout === "review") &&
+    (movieBackdropUrl(movie, "preview") || movie.posterUrl)
   ) {
     elements.push(backdropElement(movie, bg, "both", canvasHeight));
   }
@@ -236,11 +240,14 @@ export function buildSingleFilmDocument(
         },
         style: {
           fill: text,
-          fontFamily: '"Cormorant Garamond", Georgia, serif',
+          fontFamily: reviewFontFamily(
+            activity,
+            '"Cormorant Garamond", Georgia, serif',
+          ),
           fontStyle: "italic",
           fontSize: 38,
           lineHeight: 1.45,
-          textAlign: "center",
+          textAlign: reviewTextAlign(activity, "center"),
         },
         content: `“${reviewText}”`,
       });
@@ -477,11 +484,14 @@ export function buildSingleFilmDocument(
         style: {
           fill: text,
           opacity: 0.85,
-          fontFamily: '"Inter", system-ui, sans-serif',
+          fontFamily: reviewFontFamily(
+            activity,
+            '"Inter", system-ui, sans-serif',
+          ),
           fontStyle: "italic",
           fontSize: 28,
           lineHeight: 1.5,
-          textAlign: "center",
+          textAlign: reviewTextAlign(activity, "center"),
         },
         content: `“${reviewText}”`,
       });

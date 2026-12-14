@@ -145,7 +145,9 @@ function imageUrls(document: StoryDocument): string[] {
   const urls = new Set<string>();
   for (const element of document.elements) {
     if (
-      (element.type === "poster" || element.type === "backdrop") &&
+      (element.type === "poster" ||
+        element.type === "backdrop" ||
+        element.type === "avatar") &&
       element.content &&
       /^https?:\/\//i.test(element.content)
     ) {
@@ -182,7 +184,9 @@ export async function inlineStoryImages(
       ...document,
       elements: document.elements.map((element) => {
         if (
-          (element.type === "poster" || element.type === "backdrop") &&
+          (element.type === "poster" ||
+            element.type === "backdrop" ||
+            element.type === "avatar") &&
           element.content &&
           loaded.has(element.content)
         ) {
@@ -190,7 +194,9 @@ export async function inlineStoryImages(
         }
 
         if (
-          (element.type === "poster" || element.type === "backdrop") &&
+          (element.type === "poster" ||
+            element.type === "backdrop" ||
+            element.type === "avatar") &&
           element.content &&
           failures.includes(element.content)
         ) {
