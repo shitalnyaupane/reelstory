@@ -2,20 +2,25 @@
 
 import { useMemo, useReducer, useRef, useState, type KeyboardEvent } from 'react';
 import type { FilmWithActivity } from '@/data/mockFilms';
-import type { Movie, StoryDocument } from '@reelstory/validation';
+import type {
+  ArtworkOverride,
+  Movie,
+  StoryDocument,
+} from '@reelstory/validation';
 import type { TemplatePreset } from '@reelstory/ui-tokens';
 import {
   buildSingleFilmDocument,
   buildTopFourStoryDocument,
   type SingleFilmLayout,
 } from '@reelstory/templates';
-import { renderStoryDocumentToSvg } from '@reelstory/renderer';
 import { downloadStoryExport } from '@/lib/export-story';
 import {
   exportModesFor,
   exportPanelReducer,
 } from '@/lib/studio-export';
 import { StoryExportPanel } from '@/components/StoryExportPanel';
+import { StoryCanvas } from '@/components/StoryCanvas';
+import { ArtworkControls } from '@/components/ArtworkControls';
 import { Download, Loader2, Check, ChevronDown } from 'lucide-react';
 
 interface StoryCardPreviewProps {
@@ -25,6 +30,10 @@ interface StoryCardPreviewProps {
   topFourTitle?: string;
   singleLayout: SingleFilmLayout;
   template: TemplatePreset;
+  artwork?: {
+    movie: Movie;
+    onChange: (next: ArtworkOverride | undefined) => void;
+  };
 }
 
 function InstagramIcon({ className }: { className?: string }) {
@@ -53,6 +62,7 @@ export function StoryCardPreview({
   topFourTitle,
   singleLayout,
   template,
+  artwork,
 }: StoryCardPreviewProps) {
   const [isExporting, setIsExporting] = useState(false);
   const [downloadSuccess, setDownloadSuccess] = useState(false);
@@ -90,10 +100,6 @@ export function StoryCardPreview({
     });
   }, [mode, singleFilm, topFourFilms, topFourTitle, singleLayout, templateKey]);
 
-  const svgString = useMemo(() => {
-    return renderStoryDocumentToSvg(storyDoc, { showSafeZones });
-  }, [storyDoc, showSafeZones]);
-
   const handleExport = async () => {
     setIsExporting(true);
     setDownloadSuccess(false);
@@ -124,13 +130,12 @@ export function StoryCardPreview({
   };
 
   return (
-    <div className="relative flex w-full flex-col items-center gap-4">
-      <div className="relative flex aspect-[9/16] w-full max-w-[340px] flex-col overflow-hidden rounded-sm border border-rule bg-bg shadow-level2">
-        <div
-          className="w-full h-full flex items-center justify-center pointer-events-none select-none"
-          dangerouslySetInnerHTML={{ __html: svgString }}
-        />
-
+    <div className="relative flex w-full flex-col items-center gap-3">
+      <StoryCanvas
+        document={storyDoc}
+        showSafeZones={showSafeZones}
+        className="max-w-[340px]"
+      >
         <button
           type="button"
           onClick={() => setShowSafeZones((prev) => !prev)}
@@ -143,7 +148,7 @@ export function StoryCardPreview({
         >
           {showSafeZones ? 'Zones On' : 'Safe Zones'}
         </button>
-      </div>
+      </StoryCanvas>
 
       <div className="flex w-full max-w-[340px] items-center justify-between gap-3">
         <span className="flex items-baseline gap-3 font-mono text-[11px] text-muted">
@@ -178,6 +183,19 @@ export function StoryCardPreview({
           )}
         </button>
       </div>
+
+      {artwork && (
+        <div className="w-full max-w-[340px]">
+          <ArtworkControls
+            mode={mode}
+            movie={artwork.movie}
+            film={singleFilm}
+            layout={singleLayout}
+            templateId={templateKey}
+            onChange={artwork.onChange}
+          />
+        </div>
+      )}
 
       <div
         className="w-full max-w-[340px]"

@@ -18,7 +18,7 @@ import { mockRecentWatches, type FilmWithActivity } from '@/data/mockFilms';
 import { storyLayouts, storyTemplates, type TemplatePreset } from '@reelstory/ui-tokens';
 import { IndexedDbStorageAdapter } from '@reelstory/storage';
 import type { SingleFilmLayout } from '@reelstory/templates';
-import { MovieSchema, type Movie, type FilmActivity, type ImportedProfile, type TmdbMovie } from '@reelstory/validation';
+import { MovieSchema, type Movie, type FilmActivity, type ImportedProfile, type TmdbMovie, type ArtworkOverride } from '@reelstory/validation';
 import { TmdbClient } from '@reelstory/movie-providers';
 import { Grid2X2, Check } from 'lucide-react';
 import {
@@ -35,6 +35,7 @@ import {
   applyReview,
   type StudioReviewState,
 } from '@/lib/story-studio';
+import { withEffectiveArtwork } from '@/lib/artwork';
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState('home');
@@ -164,15 +165,48 @@ export default function HomePage() {
   }, [studioFocusRequest, activeTab, generatorMode]);
 
   const previewFilm = useMemo<FilmWithActivity>(() => {
-    if (
+    const baseFilm =
       generatorMode !== 'single' ||
       studioReview.filmKey !== filmKey(selectedFilm) ||
       previewMatchesFilm(studioReview, selectedFilm)
-    ) {
-      return selectedFilm;
-    }
-    return applyReview(selectedFilm, studioReview.preview, studioReview.previewStyle);
+        ? selectedFilm
+        : applyReview(
+            selectedFilm,
+            studioReview.preview,
+            studioReview.previewStyle
+          );
+
+    return { ...baseFilm, movie: withEffectiveArtwork(baseFilm.movie) };
   }, [generatorMode, selectedFilm, studioReview]);
+
+  const handleArtworkChange = (
+    movieId: string,
+    next: ArtworkOverride | undefined
+  ) => {
+    const nextMovies = movies.map((movie) => {
+      if (movie.id !== movieId) return movie;
+      if (!next) {
+        const { artworkOverride, ...rest } = movie;
+        return rest;
+      }
+      return { ...movie, artworkOverride: next };
+    });
+
+    setMovies(nextMovies);
+    void storage.saveMovies(nextMovies);
+
+    setSelectedFilm((current) => {
+      if (current.movie.id !== movieId) return current;
+      if (!next) {
+        const { artworkOverride, ...rest } = current.movie;
+        return { ...current, movie: rest };
+      }
+      return {
+        ...current,
+        movie: { ...current.movie, artworkOverride: next },
+      };
+    });
+  };
 
   const handleCreateStory = (item: FilmWithActivity) => {
     selectStudioFilm(item);
@@ -490,6 +524,11 @@ export default function HomePage() {
                     topFourTitle={topFourTitle}
                     singleLayout={singleLayout}
                     template={selectedTemplate}
+                    artwork={{
+                      movie: selectedFilm.movie,
+                      onChange: (next) =>
+                        handleArtworkChange(selectedFilm.movie.id, next),
+                    }}
                   />
                 </div>
               </section>

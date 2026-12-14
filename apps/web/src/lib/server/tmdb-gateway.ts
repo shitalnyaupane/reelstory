@@ -1,8 +1,11 @@
 import "server-only";
 import {
+  TmdbImagesResponseSchema,
   TmdbMovieSchema,
   TmdbSearchRequestSchema,
   TmdbSearchResponseSchema,
+  type TmdbImage,
+  type TmdbImagesResponse,
   type TmdbMovie,
   type TmdbSearchRequest,
   type TmdbSearchResponse,
@@ -12,6 +15,8 @@ import { z } from "zod";
 const TMDB_API_BASE = "https://api.themoviedb.org/3";
 const SEARCH_REVALIDATE_SECONDS = 300;
 const DETAILS_REVALIDATE_SECONDS = 86400;
+const IMAGES_REVALIDATE_SECONDS = 86400;
+const MAX_IMAGES_PER_KIND = 40;
 const UPSTREAM_TIMEOUT_MS = 8000;
 
 const RawSearchMovieSchema = z.object({
@@ -40,12 +45,27 @@ const RawMovieDetailsSchema = z.object({
   poster_path: z.string().nullable().optional(),
   backdrop_path: z.string().nullable().optional(),
   runtime: z.number().int().positive().nullable().optional(),
+  original_language: z.string().nullable().optional(),
   genres: z.array(z.object({ name: z.string() })).optional(),
   credits: z
     .object({
       crew: z.array(z.object({ job: z.string(), name: z.string() })).optional(),
     })
     .optional(),
+});
+
+const RawImageSchema = z.object({
+  file_path: z.string(),
+  width: z.number().int().nonnegative(),
+  height: z.number().int().nonnegative(),
+  iso_639_1: z.string().nullable().optional(),
+  vote_average: z.number().optional(),
+  vote_count: z.number().int().nonnegative().optional(),
+});
+
+const RawImagesResponseSchema = z.object({
+  posters: z.array(RawImageSchema).optional(),
+  backdrops: z.array(RawImageSchema).optional(),
 });
 
 export class TmdbGatewayFailure extends Error {
@@ -119,7 +139,50 @@ function normalizeDetails(
     director: directorNames.length > 0 ? directorNames.join(", ") : null,
     runtimeMinutes: movie.runtime ?? null,
     genres: (movie.genres ?? []).map((genre) => genre.name),
+    originalLanguage: movie.original_language ?? null,
   });
+}
+
+function normalizeImage(image: z.infer<typeof RawImageSchema>): TmdbImage {
+  return {
+    filePath: image.file_path,
+    width: image.width,
+    height: image.height,
+    language: image.iso_639_1 ?? null,
+    voteAverage: image.vote_average ?? 0,
+    voteCount: image.vote_count ?? 0,
+  };
+}
+
+function languagePriority(
+  language: string | null,
+  originalLanguage: string | null,
+): number {
+  if (
+    language &&
+    originalLanguage &&
+    language.toLowerCase() === originalLanguage.toLowerCase()
+  ) {
+    return 0;
+  }
+  if (language === "en") return 1;
+  if (language === null) return 2;
+  return 3;
+}
+
+function sortImages(
+  images: TmdbImage[],
+  originalLanguage: string | null,
+): TmdbImage[] {
+  return [...images]
+    .sort(
+      (a, b) =>
+        languagePriority(a.language, originalLanguage) -
+          languagePriority(b.language, originalLanguage) ||
+        b.voteAverage - a.voteAverage ||
+        b.width - a.width,
+    )
+    .slice(0, MAX_IMAGES_PER_KIND);
 }
 
 async function fetchTmdbJson<T>(
@@ -235,6 +298,54 @@ export async function searchTmdbMovies(
     totalPages: raw.total_pages,
     totalResults: raw.total_results,
     results: raw.results.map(normalizeSearchMovie),
+  });
+}
+
+export async function getTmdbMovieImages(
+  tmdbId: number,
+  allLanguages = false,
+): Promise<TmdbImagesResponse> {
+  if (!Number.isSafeInteger(tmdbId) || tmdbId <= 0) {
+    throw new TmdbGatewayFailure(400, "invalid_tmdb_id", "Invalid movie ID.");
+  }
+
+  const details = await getTmdbMovieDetails(tmdbId);
+  const originalLanguage = details.originalLanguage ?? null;
+  const query = new URLSearchParams();
+
+  if (!allLanguages) {
+    const languages = [
+      ...new Set(
+        [originalLanguage, "en", "null"].filter(
+          (language): language is string => Boolean(language),
+        ),
+      ),
+    ];
+    query.set("include_image_language", languages.join(","));
+  }
+
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  const url = `${TMDB_API_BASE}/movie/${tmdbId}/images${suffix}`;
+  const raw = await fetchTmdbJson(
+    url,
+    RawImagesResponseSchema,
+    IMAGES_REVALIDATE_SECONDS,
+  );
+
+  const allowed = new Set(
+    [originalLanguage, "en"].filter(
+      (language): language is string => Boolean(language),
+    ),
+  );
+  const keep = (image: TmdbImage) =>
+    allLanguages || image.language === null || allowed.has(image.language);
+
+  const posters = (raw.posters ?? []).map(normalizeImage).filter(keep);
+  const backdrops = (raw.backdrops ?? []).map(normalizeImage).filter(keep);
+
+  return TmdbImagesResponseSchema.parse({
+    posters: sortImages(posters, originalLanguage),
+    backdrops: sortImages(backdrops, originalLanguage),
   });
 }
 
