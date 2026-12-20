@@ -1,60 +1,41 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from "next/server";
 import {
-  normalizeLetterboxdInput,
-  resolveLetterboxdShortLink,
-} from '@reelstory/profile-import';
+  fetchLetterboxdRss,
+  letterboxdFeedFailureResponse,
+} from "@/lib/letterboxd-feed";
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
-  const usernameOrUrl = searchParams.get('username') || searchParams.get('url');
+  const username =
+    searchParams.get("username") ?? searchParams.get("url") ?? "";
 
-  if (!usernameOrUrl) {
+  if (!username.trim()) {
     return NextResponse.json(
-      { error: 'Username or Letterboxd URL is required' },
-      { status: 400 }
+      {
+        error: {
+          code: "invalid_username",
+          message: "A Letterboxd username is required.",
+        },
+      },
+      { status: 400 },
     );
   }
 
   try {
-    const resolvedInput = await resolveLetterboxdShortLink(usernameOrUrl);
-    const { username, rssUrl } = normalizeLetterboxdInput(resolvedInput);
-
-    const response = await fetch(rssUrl, {
+    const { username: normalized, xml } = await fetchLetterboxdRss(username);
+    return new NextResponse(xml, {
       headers: {
-        'User-Agent': 'ReelStory/0.1.0 (Open Source Movie Storyteller)',
-        Accept: 'application/rss+xml, application/xml, text/xml',
-      },
-      next: { revalidate: 300 },
-    });
-
-    if (!response.ok) {
-      if (response.status === 404) {
-        return NextResponse.json(
-          { error: `Letterboxd profile "${username}" not found or has no public RSS feed.` },
-          { status: 404 }
-        );
-      }
-      return NextResponse.json(
-        { error: `Failed to fetch Letterboxd feed (HTTP ${response.status})` },
-        { status: response.status }
-      );
-    }
-
-    const xmlText = await response.text();
-
-    return new NextResponse(xmlText, {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/xml; charset=utf-8',
-        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
-        'X-Letterboxd-Username': encodeURIComponent(username),
+        "Content-Type": "application/rss+xml; charset=utf-8",
+        "X-Letterboxd-Username": encodeURIComponent(normalized),
+        "Cache-Control": "public, max-age=0, s-maxage=300",
+        "X-Content-Type-Options": "nosniff",
       },
     });
-  } catch (err: any) {
-    return NextResponse.json(
-      { error: err.message || 'Failed to normalize profile URL' },
-      { status: 400 }
-    );
+  } catch (error) {
+    const failure = letterboxdFeedFailureResponse(error);
+    return NextResponse.json(failure.body, {
+      status: failure.status,
+      ...(failure.headers ? { headers: failure.headers } : {}),
+    });
   }
 }
-

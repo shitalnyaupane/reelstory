@@ -1,25 +1,47 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { AppHeader } from '@/components/AppHeader';
 import { StoryPromptStrip } from '@/components/StoryPromptStrip';
 import { ImportStrip } from '@/components/ImportStrip';
 import { PosterCard } from '@/components/PosterCard';
 import { TemplateCard } from '@/components/TemplateCard';
 import { StoryCardPreview } from '@/components/StoryCardPreview';
-import { ImportModal } from '@/components/ImportModal';
+import { ImportModal, type SyncOutcome } from '@/components/ImportModal';
 import { ReviewComposer } from '@/components/ReviewComposer';
 import { LetterboxdProfileBadge } from '@/components/LetterboxdProfileBadge';
 import { LibraryView } from '@/components/LibraryView';
 import { TopFourPickerModal } from '@/components/TopFourPickerModal';
 import { TemplateGalleryView } from '@/components/TemplateGalleryView';
 import { TmdbAttribution } from '@/components/TmdbAttribution';
-import { mockRecentWatches, type FilmWithActivity } from '@/data/mockFilms';
+import type { FilmWithActivity } from '@/data/mockFilms';
 import { storyLayouts, storyTemplates, type TemplatePreset } from '@reelstory/ui-tokens';
 import { IndexedDbStorageAdapter } from '@reelstory/storage';
 import type { SingleFilmLayout } from '@reelstory/templates';
-import { MovieSchema, type Movie, type FilmActivity, type ImportedProfile, type TmdbMovie, type ArtworkOverride } from '@reelstory/validation';
+import type {
+  ArtworkOverride,
+  FilmActivity,
+  ImportedProfile,
+  ImportMeta,
+  LetterboxdFilmRecord,
+  LetterboxdSyncState,
+  Movie,
+  TmdbMovie,
+} from '@reelstory/validation';
+import { MovieSchema } from '@reelstory/validation';
 import { TmdbClient } from '@reelstory/movie-providers';
+import {
+  movieIdForFilmKey,
+  parseLetterboxdRss,
+  shouldAutoSync,
+  type LetterboxdExportResult,
+} from '@reelstory/profile-import';
 import { Grid2X2, Check } from 'lucide-react';
 import {
   addMovieToLibrary,
@@ -32,82 +54,108 @@ import {
   previewMatchesFilm,
   saveReviewForMovie,
   selectStudioFilmAfterTmdbAdd,
+  studioFilmForMovie,
   applyReview,
   type StudioReviewState,
 } from '@/lib/story-studio';
 import { withEffectiveArtwork } from '@/lib/artwork';
+import {
+  applyExportImport,
+  applyRssSync,
+  clearImportedData,
+  migrateLegacyImportData,
+  planClearImportedData,
+  recordSyncFailure,
+  rederiveLibrary,
+  resolveFilmMatches,
+} from '@/lib/import-data';
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState('home');
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isTopFourModalOpen, setIsTopFourModalOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [migrationNotice, setMigrationNotice] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   const [generatorMode, setGeneratorMode] = useState<'single' | 'top4'>('single');
   const [singleLayout, setSingleLayout] = useState<SingleFilmLayout>('poster');
   const [topFourTitle, setTopFourTitle] = useState('TOP FOUR FAVORITES');
 
   const storage = useMemo(() => new IndexedDbStorageAdapter(), []);
-  const [movies, setMovies] = useState<Movie[]>(() => mockRecentWatches.map((w) => w.movie));
-  const [activities, setActivities] = useState<FilmActivity[]>(() =>
-    mockRecentWatches.map((w) => w.activity)
-  );
-
+  const [movies, setMovies] = useState<Movie[]>([]);
+  const [activities, setActivities] = useState<FilmActivity[]>([]);
   const [importedProfile, setImportedProfile] = useState<ImportedProfile | null>(null);
+  const [letterboxdFilms, setLetterboxdFilms] = useState<LetterboxdFilmRecord[]>([]);
+  const [importMeta, setImportMeta] = useState<ImportMeta | null>(null);
+  const [syncState, setSyncState] = useState<LetterboxdSyncState | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [matchProgress, setMatchProgress] = useState<{ done: number; total: number } | null>(null);
 
-  const [topFourFilms, setTopFourFilms] = useState<Movie[]>(() =>
-    mockRecentWatches.slice(0, 4).map((w) => w.movie)
-  );
+  const [topFourFilms, setTopFourFilms] = useState<Movie[]>([]);
 
-  const [selectedFilm, setSelectedFilm] = useState<FilmWithActivity>(
-    mockRecentWatches[0]!
-  );
+  const [selectedFilm, setSelectedFilm] = useState<FilmWithActivity | null>(null);
 
   const [selectedTemplate, setSelectedTemplate] = useState<TemplatePreset>(
     storyTemplates.noir!
   );
 
-  const [studioReview, setStudioReview] = useState<StudioReviewState>(() =>
-    openStudioReview(selectedFilm)
-  );
+  const [studioReview, setStudioReview] = useState<StudioReviewState | null>(null);
   const [studioFocusRequest, setStudioFocusRequest] = useState(0);
 
+  const syncInFlight = useRef(false);
+  const matchAbortRef = useRef<AbortController | null>(null);
+  const matchQueueStarted = useRef(false);
+
+  const selectFilm = useCallback((film: FilmWithActivity | null) => {
+    setSelectedFilm(film);
+    setStudioReview(film ? openStudioReview(film) : null);
+  }, []);
+
   useEffect(() => {
+    let cancelled = false;
+
     async function loadStored() {
       try {
         await storage.init();
-        const storedMovies = await storage.getMovies();
-        const storedActivities = await storage.getActivities();
-        const storedProfile = await storage.getProfile();
+        const migration = await migrateLegacyImportData(storage);
+        const [storedMovies, storedActivities, storedProfile, films, meta, sync] =
+          await Promise.all([
+            storage.getMovies(),
+            storage.getActivities(),
+            storage.getProfile(),
+            storage.getLetterboxdFilms(),
+            storage.getImportMeta(),
+            storage.getSyncState(),
+          ]);
 
-        if (storedMovies.length > 0 && storedActivities.length > 0) {
-          setMovies(storedMovies);
-          setActivities(storedActivities);
-          setTopFourFilms(storedMovies.slice(0, 4));
+        if (cancelled) return;
+        if (migration.notice) setMigrationNotice(migration.notice);
+        setMovies(storedMovies);
+        setActivities(storedActivities);
+        setImportedProfile(storedProfile);
+        setLetterboxdFilms(films);
+        setImportMeta(meta);
+        setSyncState(sync);
+        setTopFourFilms(storedMovies.slice(0, 4));
 
-          const latestAct = storedActivities[0];
-          if (latestAct) {
-            const correspondingMovie = storedMovies.find((m) => m.id === latestAct.movieId);
-            if (correspondingMovie) {
-              const film = { movie: correspondingMovie, activity: latestAct };
-              setSelectedFilm(film);
-              setStudioReview(openStudioReview(film));
-            }
-          }
-        } else {
-          const seedMovies = mockRecentWatches.map((w) => w.movie);
-          const seedActivities = mockRecentWatches.map((w) => w.activity);
-          await storage.saveMovies(seedMovies);
-          await storage.saveActivities(seedActivities);
+        const latest = storedActivities[0];
+        const latestMovie = latest
+          ? storedMovies.find((movie) => movie.id === latest.movieId)
+          : undefined;
+        if (latest && latestMovie) {
+          selectFilm({ movie: latestMovie, activity: latest });
         }
-
-        if (storedProfile) setImportedProfile(storedProfile);
       } catch (err) {
         console.warn('Storage initialization fallback:', err);
       }
     }
-    loadStored();
-  }, [storage]);
+
+    void loadStored();
+    return () => {
+      cancelled = true;
+    };
+  }, [storage, selectFilm]);
 
   const showStatus = (message: string, duration = 3500) => {
     setStatusMessage(message);
@@ -115,34 +163,43 @@ export default function HomePage() {
   };
 
   const flushStudioReview = () => {
+    if (!studioReview || !selectedFilm) return;
     if (!isStudioReviewDirty(studioReview)) return;
-    const nextFilm = applyReview(
+    const reviewed = applyReview(
       selectedFilm,
       studioReview.draft,
       studioReview.draftStyle
     );
+    const nextFilm = {
+      ...reviewed,
+      activity: { ...reviewed.activity, studioReview: true },
+    };
     const nextActivities = saveReviewForMovie(activities, nextFilm);
     setActivities(nextActivities);
     void storage.saveActivities(nextActivities);
-    setStudioReview((state) => commitStudioReview(state));
+    setStudioReview((state) => (state ? commitStudioReview(state) : state));
   };
 
   const selectStudioFilm = (film: FilmWithActivity) => {
     flushStudioReview();
-    setSelectedFilm(film);
-    setStudioReview(openStudioReview(film));
+    selectFilm(film);
   };
 
   useEffect(() => {
+    if (!studioReview || !selectedFilm) return;
     if (!isStudioReviewDirty(studioReview)) return;
     const timer = window.setTimeout(() => {
       const committed = commitStudioReview(studioReview);
       setStudioReview(committed);
-      const nextFilm = applyReview(
+      const reviewed = applyReview(
         selectedFilm,
         committed.preview,
         committed.previewStyle
       );
+      const nextFilm = {
+        ...reviewed,
+        activity: { ...reviewed.activity, studioReview: true },
+      };
       setSelectedFilm(nextFilm);
       const nextActivities = saveReviewForMovie(activities, nextFilm);
       setActivities(nextActivities);
@@ -164,9 +221,12 @@ export default function HomePage() {
     field?.focus({ preventScroll: true });
   }, [studioFocusRequest, activeTab, generatorMode]);
 
-  const previewFilm = useMemo<FilmWithActivity>(() => {
+  const previewFilm = useMemo<FilmWithActivity | null>(() => {
+    if (!selectedFilm) return null;
+
     const baseFilm =
       generatorMode !== 'single' ||
+      !studioReview ||
       studioReview.filmKey !== filmKey(selectedFilm) ||
       previewMatchesFilm(studioReview, selectedFilm)
         ? selectedFilm
@@ -176,8 +236,28 @@ export default function HomePage() {
             studioReview.previewStyle
           );
 
-    return { ...baseFilm, movie: withEffectiveArtwork(baseFilm.movie) };
-  }, [generatorMode, selectedFilm, studioReview]);
+    const profileUsername = importedProfile?.username;
+    const filmWithArtwork = {
+      ...baseFilm,
+      movie: withEffectiveArtwork(baseFilm.movie),
+    };
+
+    if (!profileUsername) return filmWithArtwork;
+
+    const { activity } = filmWithArtwork;
+    return {
+      ...filmWithArtwork,
+      activity: {
+        ...activity,
+        letterboxdUsername: activity.letterboxdUsername ?? profileUsername,
+      },
+    };
+  }, [generatorMode, selectedFilm, studioReview, importedProfile]);
+
+  const previewTopFour = useMemo(
+    () => topFourFilms.map(withEffectiveArtwork),
+    [topFourFilms]
+  );
 
   const handleArtworkChange = (
     movieId: string,
@@ -196,7 +276,7 @@ export default function HomePage() {
     void storage.saveMovies(nextMovies);
 
     setSelectedFilm((current) => {
-      if (current.movie.id !== movieId) return current;
+      if (!current || current.movie.id !== movieId) return current;
       if (!next) {
         const { artworkOverride, ...rest } = current.movie;
         return { ...current, movie: rest };
@@ -214,58 +294,310 @@ export default function HomePage() {
     setActiveTab('home');
     setStudioFocusRequest((request) => request + 1);
     showStatus(`Loaded "${item.movie.title}" into story studio.`);
+
+    const record = letterboxdFilms.find(
+      (film) => movieIdForFilmKey(film.key) === item.movie.id
+    );
+    if (record && !record.tmdbId) void matchSingleFilm(record.key);
   };
 
-  const handleImportComplete = async (
-    mergedMovies: Movie[],
-    mergedActivities: FilmActivity[],
-    summary: {
-      newCount: number;
-      skippedCount: number;
-      source: string;
-      profile?: { username: string; letterboxdUrl: string; avatarUrl?: string };
-    }
+  const refreshLibraryFromStorage = async (
+    films: LetterboxdFilmRecord[],
+    username: string | null
   ) => {
-    setMovies(mergedMovies);
-    setActivities(mergedActivities);
+    const [currentMovies, currentActivities] = await Promise.all([
+      storage.getMovies(),
+      storage.getActivities(),
+    ]);
+    const library = rederiveLibrary(
+      films,
+      { movies: currentMovies, activities: currentActivities },
+      username
+    );
+    await storage.replaceMovies(library.movies);
+    await storage.replaceActivities(library.activities);
+    setMovies(library.movies);
+    setActivities(library.activities);
+    setLetterboxdFilms(films);
+  };
+
+  const runMatchQueue = async (
+    films: LetterboxdFilmRecord[],
+    username: string | null
+  ) => {
+    const pending = films.filter(
+      (film) => film.tmdbId === null && film.matchStatus === 'pending'
+    );
+    if (pending.length === 0) return;
+
+    matchAbortRef.current?.abort();
+    const controller = new AbortController();
+    matchAbortRef.current = controller;
+    setMatchProgress({ done: 0, total: pending.length });
 
     try {
-      await storage.saveMovies(mergedMovies);
-      await storage.saveActivities(mergedActivities);
-    } catch (e) {
-      console.warn('Failed to save to IndexedDB:', e);
-    }
-
-    if (summary.profile) {
-      const profile: ImportedProfile = {
-        id: 'letterboxd-profile',
-        username: summary.profile.username,
-        letterboxdUrl: summary.profile.letterboxdUrl,
-        avatarUrl: summary.profile.avatarUrl,
-        streakCount: 0,
-        yearFilmCount: 0,
-        totalLogged: mergedActivities.length,
-        lastSyncedAt: new Date().toISOString(),
-      };
-      setImportedProfile(profile);
-      try {
-        await storage.saveProfile(profile);
-      } catch (e) {
-        console.warn('Failed to save Letterboxd profile:', e);
+      await resolveFilmMatches(storage, films, {
+        signal: controller.signal,
+        onProgress: (done, total) => setMatchProgress({ done, total }),
+      });
+    } finally {
+      if (matchAbortRef.current === controller) matchAbortRef.current = null;
+      setMatchProgress(null);
+      if (controller.signal.aborted) return;
+      const updated = await storage.getLetterboxdFilms();
+      await refreshLibraryFromStorage(updated, username);
+      const unmatched = updated.filter((film) => film.tmdbId === null).length;
+      const meta = await storage.getImportMeta();
+      if (meta) {
+        const next = { ...meta, unmatchedCount: unmatched };
+        await storage.saveImportMeta(next);
+        setImportMeta(next);
       }
     }
-
-    if (mergedActivities[0]) {
-      const topMovie = mergedMovies.find((m) => m.id === mergedActivities[0]?.movieId);
-      if (topMovie) {
-        const film = { movie: topMovie, activity: mergedActivities[0] };
-        setSelectedFilm(film);
-        setStudioReview(openStudioReview(film));
-      }
-    }
-
-    showStatus(`Library updated: +${summary.newCount} activities from ${summary.source}`, 4000);
   };
+
+  const matchSingleFilm = async (key: string) => {
+    const film = letterboxdFilms.find((candidate) => candidate.key === key);
+    if (!film || film.tmdbId) return;
+
+    const result = await resolveFilmMatches(storage, [film], {});
+    if (result.matched === 0) return;
+
+    const updated = await storage.getLetterboxdFilms();
+    await refreshLibraryFromStorage(updated, importedProfile?.username ?? null);
+
+    const movieId = movieIdForFilmKey(key);
+    const [refreshedMovie, refreshedActivity] = await Promise.all([
+      storage.getMovieById(movieId),
+      storage.getActivitiesByMovieId(movieId),
+    ]);
+    if (refreshedMovie && refreshedActivity[0]) {
+      setSelectedFilm((current) =>
+        current && current.movie.id === movieId
+          ? {
+              ...current,
+              movie: { ...current.movie, ...refreshedMovie },
+              activity: { ...current.activity, ...refreshedActivity[0] },
+            }
+          : current
+      );
+    }
+  };
+
+  const syncProfile = async (
+    username: string,
+    options: { silent?: boolean } = {}
+  ): Promise<SyncOutcome> => {
+    if (syncInFlight.current) return { added: 0, updated: 0, error: null };
+    matchAbortRef.current?.abort();
+    syncInFlight.current = true;
+    setIsSyncing(true);
+    setSyncError(null);
+
+    try {
+      const response = await fetch(
+        `/api/letterboxd-rss?username=${encodeURIComponent(username)}`
+      );
+      if (!response.ok) {
+        const json = (await response.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        throw new Error(
+          json.error?.message ??
+            `Letterboxd feed request failed (${response.status}).`
+        );
+      }
+
+      const xml = await response.text();
+      const parsed = parseLetterboxdRss(xml, username);
+      if (parsed.activities.length === 0) {
+        throw new Error(`No recent activity found for @${username}.`);
+      }
+
+      const outcome = await applyRssSync(
+        storage,
+        parsed.films,
+        username,
+        {
+          movies,
+          activities,
+          films: letterboxdFilms,
+          profile: importedProfile,
+        },
+        parsed.displayName
+      );
+
+      setLetterboxdFilms(outcome.films);
+      setSyncState(outcome.syncState);
+      setImportedProfile(outcome.profile);
+      setMovies(outcome.library.movies);
+      setActivities(outcome.library.activities);
+      setTopFourFilms((current) =>
+        current.length > 0 ? current : outcome.library.movies.slice(0, 4)
+      );
+
+      if (!selectedFilm) {
+        const firstActivity = outcome.library.activities[0];
+        const firstMovie = firstActivity
+          ? outcome.library.movies.find((movie) => movie.id === firstActivity.movieId)
+          : undefined;
+        if (firstActivity && firstMovie) {
+          selectFilm({ movie: firstMovie, activity: firstActivity });
+        }
+      }
+
+      if (!options.silent) {
+        showStatus(
+          `Synced @${username}: ${outcome.added} new, ${outcome.updated} updated.`
+        );
+      }
+      return { added: outcome.added, updated: outcome.updated, error: null };
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Could not sync that profile.';
+      const failed = await recordSyncFailure(storage, username, message);
+      setSyncState(failed);
+      if (options.silent) setSyncError(message);
+      return { added: 0, updated: 0, error: message };
+    } finally {
+      syncInFlight.current = false;
+      setIsSyncing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!importedProfile || syncInFlight.current) return;
+    if (
+      !shouldAutoSync({
+        lastSyncedAt:
+          syncState?.lastSyncedAt ?? importedProfile.lastSyncedAt ?? null,
+        lastAttemptAt: syncState?.lastAttemptAt,
+        now: Date.now(),
+        hasProfile: true,
+      })
+    ) {
+      return;
+    }
+    void syncProfile(importedProfile.username, { silent: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [importedProfile, syncState?.lastSyncedAt, syncState?.lastAttemptAt]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!importedProfile || syncInFlight.current) return;
+      if (
+        !shouldAutoSync({
+          lastSyncedAt:
+            syncState?.lastSyncedAt ?? importedProfile.lastSyncedAt ?? null,
+          lastAttemptAt: syncState?.lastAttemptAt,
+          now: Date.now(),
+          hasProfile: true,
+        })
+      ) {
+        return;
+      }
+      void syncProfile(importedProfile.username, { silent: true });
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [importedProfile, syncState]);
+
+  useEffect(() => {
+    if (matchQueueStarted.current) return;
+    if (letterboxdFilms.length === 0) return;
+    if (
+      !letterboxdFilms.some(
+        (film) => film.tmdbId === null && film.matchStatus === 'pending'
+      )
+    ) {
+      return;
+    }
+    matchQueueStarted.current = true;
+    void runMatchQueue(letterboxdFilms, importedProfile?.username ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [letterboxdFilms]);
+
+  const handleImportExport = async (
+    result: LetterboxdExportResult,
+    sourceName: string,
+    options: { authoritative?: boolean } = {}
+  ) => {
+    matchAbortRef.current?.abort();
+    const outcome = await applyExportImport(
+      storage,
+      result,
+      {
+        movies,
+        activities,
+        films: letterboxdFilms,
+        profile: importedProfile,
+      },
+      sourceName,
+      options
+    );
+
+    setLetterboxdFilms(outcome.films);
+    setImportMeta(outcome.meta);
+    setImportedProfile(outcome.profile);
+    setMovies(outcome.library.movies);
+    setActivities(outcome.library.activities);
+    setTopFourFilms(outcome.library.movies.slice(0, 4));
+
+    const firstActivity = outcome.library.activities[0];
+    const firstMovie = firstActivity
+      ? outcome.library.movies.find(
+          (movie) => movie.id === firstActivity.movieId
+        )
+      : undefined;
+    if (firstActivity && firstMovie) {
+      selectFilm({ movie: firstMovie, activity: firstActivity });
+    }
+
+    showStatus(`Imported ${sourceName}.`, 4000);
+    void runMatchQueue(
+      outcome.films,
+      outcome.profile?.username ?? null
+    );
+  };
+
+  const handleClearImported = async () => {
+    matchAbortRef.current?.abort();
+    const plan = await clearImportedData(storage, {
+      movies,
+      activities,
+      films: letterboxdFilms,
+      profile: importedProfile,
+    });
+    setMovies(plan.movies);
+    setActivities(plan.activities);
+    setTopFourFilms(plan.movies.slice(0, 4));
+    setLetterboxdFilms([]);
+    setImportedProfile(null);
+    setSyncState(null);
+    setSyncError(null);
+    setMatchProgress(null);
+    setImportMeta(await storage.getImportMeta());
+    if (
+      selectedFilm &&
+      !plan.movies.some((movie) => movie.id === selectedFilm.movie.id)
+    ) {
+      selectFilm(null);
+    }
+    showStatus('Imported data cleared.', 3000);
+  };
+
+  const clearCounts = useMemo(
+    () =>
+      planClearImportedData(
+        movies,
+        activities,
+        letterboxdFilms,
+        importedProfile
+      ).counts,
+    [movies, activities, letterboxdFilms, importedProfile]
+  );
 
   const handleAddTmdbMovie = async (tmdbMovie: TmdbMovie) => {
     const client = new TmdbClient();
@@ -319,6 +651,22 @@ export default function HomePage() {
             </div>
           )}
 
+          {migrationNotice && (
+            <div
+              role="status"
+              className="flex items-start justify-between gap-4 rounded-sm border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-text"
+            >
+              <span>{migrationNotice}</span>
+              <button
+                type="button"
+                onClick={() => setMigrationNotice(null)}
+                className="shrink-0 text-xs font-medium text-accent hover:underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
           {activeTab === 'movies' ? (
             <LibraryView
               movies={movies}
@@ -366,14 +714,44 @@ export default function HomePage() {
                 </div>
 
                 <div className="flex items-center gap-5 font-mono text-[11px] text-muted">
-                  {importedProfile && (
-                    <LetterboxdProfileBadge profile={importedProfile} />
-                  )}
+                  <LetterboxdProfileBadge
+                    profile={importedProfile}
+                    onConnect={() => setIsImportModalOpen(true)}
+                  />
                   <span>{movies.length} films in library</span>
                   <span className="h-3 w-px bg-line" aria-hidden="true" />
                   <span>Browser storage</span>
                 </div>
               </header>
+
+              {syncError && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-line bg-elev/40 px-4 py-2 text-xs text-muted"
+                >
+                  <span>Profile sync failed: {syncError}</span>
+                  <span className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!importedProfile) return;
+                        setSyncError(null);
+                        void syncProfile(importedProfile.username, { silent: true });
+                      }}
+                      className="min-h-9 rounded-sm border border-line px-3 text-xs text-text hover:border-accent"
+                    >
+                      Retry
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSyncError(null)}
+                      className="min-h-9 rounded-sm px-2 text-xs text-muted hover:text-text"
+                    >
+                      Dismiss
+                    </button>
+                  </span>
+                </div>
+              )}
 
               <section
                 id="story-studio"
@@ -388,7 +766,7 @@ export default function HomePage() {
                         className="min-w-0 font-display text-3xl font-medium leading-tight text-text sm:text-4xl"
                       >
                         {generatorMode === 'single'
-                          ? selectedFilm.movie.title
+                          ? selectedFilm?.movie.title ?? 'Story studio'
                           : topFourTitle}
                       </h2>
 
@@ -489,7 +867,7 @@ export default function HomePage() {
                     </div>
                   </div>
 
-                  {generatorMode === 'single' && (
+                  {generatorMode === 'single' && studioReview && (
                     <div className="flex flex-col gap-2">
                       <label
                         htmlFor="studio-review"
@@ -503,12 +881,12 @@ export default function HomePage() {
                         style={studioReview.draftStyle}
                         onChange={(text) =>
                           setStudioReview((state) =>
-                            editStudioReview(state, text)
+                            state ? editStudioReview(state, text) : state
                           )
                         }
                         onStyleChange={(style) =>
                           setStudioReview((state) =>
-                            editStudioReviewStyle(state, style)
+                            state ? editStudioReviewStyle(state, style) : state
                           )
                         }
                       />
@@ -517,19 +895,41 @@ export default function HomePage() {
                 </div>
 
                 <div className="flex w-full justify-center lg:justify-end">
-                  <StoryCardPreview
-                    mode={generatorMode}
-                    singleFilm={previewFilm}
-                    topFourFilms={topFourFilms}
-                    topFourTitle={topFourTitle}
-                    singleLayout={singleLayout}
-                    template={selectedTemplate}
-                    artwork={{
-                      movie: selectedFilm.movie,
-                      onChange: (next) =>
-                        handleArtworkChange(selectedFilm.movie.id, next),
-                    }}
-                  />
+                  {previewFilm ? (
+                    <StoryCardPreview
+                      mode={generatorMode}
+                      singleFilm={previewFilm}
+                      topFourFilms={previewTopFour}
+                      topFourTitle={topFourTitle}
+                      singleLayout={singleLayout}
+                      template={selectedTemplate}
+                      artwork={{
+                        movie: selectedFilm?.movie ?? previewFilm.movie,
+                        onChange: (next) => {
+                          if (selectedFilm) {
+                            handleArtworkChange(selectedFilm.movie.id, next);
+                          }
+                        },
+                      }}
+                    />
+                  ) : (
+                    <div className="flex aspect-[9/16] w-full max-w-[400px] flex-col items-center justify-center gap-3 rounded-md border border-dashed border-line p-8 text-center">
+                      <p className="font-display text-2xl text-text">
+                        Nothing to preview yet
+                      </p>
+                      <p className="text-sm text-muted">
+                        Import your Letterboxd data export or connect your
+                        profile to start making story cards.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setIsImportModalOpen(true)}
+                        className="min-h-11 rounded-pill bg-accent px-5 text-sm font-semibold text-on-accent"
+                      >
+                        Import Letterboxd
+                      </button>
+                    </div>
+                  )}
                 </div>
               </section>
 
@@ -568,6 +968,11 @@ export default function HomePage() {
                     />
                   ))}
                 </div>
+                {recentWatchesList.length === 0 && (
+                  <p className="border-y border-line py-10 text-center text-sm text-muted">
+                    No films yet. Import your Letterboxd history to get started.
+                  </p>
+                )}
               </section>
 
               <ImportStrip
@@ -582,10 +987,15 @@ export default function HomePage() {
       <ImportModal
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
-        existingMovies={movies}
-        existingActivities={activities}
-        onImportComplete={handleImportComplete}
-        onPullFilm={handleAddTmdbMovie}
+        profile={importedProfile}
+        syncState={syncState}
+        clearCounts={clearCounts}
+        matchProgress={matchProgress}
+        unmatchedCount={importMeta?.unmatchedCount ?? 0}
+        isSyncing={isSyncing}
+        onImportExport={handleImportExport}
+        onSyncProfile={(username) => syncProfile(username)}
+        onClearImported={handleClearImported}
       />
 
       <TopFourPickerModal

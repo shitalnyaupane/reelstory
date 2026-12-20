@@ -1,5 +1,7 @@
 // Font data is embedded only in exported SVG. Source: Google Fonts, SIL Open Font License 1.1.
 // See font-assets/OFL.txt for the license notice.
+import { reviewFontById } from "@reelstory/ui-tokens";
+import { loadReviewFontData } from "./review-font-data";
 const fontData = {
   cormorantRoman:
     "d09GMgABAAAAAJMIABQAAAAB1xwAAJKTAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoVWG9okHJNMP0hWQVKDWQZgP1NUQVSBACciAIUwL1YRCAqD0WyC7wQL"
@@ -1596,3 +1598,37 @@ export function buildFontFaceCss(): string {
 }
 
 export { fontFaces };
+
+export interface ReviewFontFaceData {
+  family: string;
+  weight: string;
+  style: "normal" | "italic";
+  data: string;
+}
+
+export async function buildReviewFontFaceCss(
+  fontId: string | undefined,
+  externalFaces: ReviewFontFaceData[] = [],
+): Promise<string | null> {
+  if (!fontId) return buildFontFaceCss();
+  const definition = reviewFontById(fontId);
+  if (!definition) return null;
+
+  const faces =
+    externalFaces.length > 0
+      ? externalFaces
+      : (await loadReviewFontData(fontId)).map((face) => ({
+          family: definition.family,
+          weight: face.weight,
+          style: face.style,
+          data: face.data,
+        }));
+
+  if (faces.length === 0) return null;
+  return faces
+    .map(
+      (face) =>
+        `@font-face{font-family:'${face.family}';font-style:${face.style};font-weight:${face.weight};font-display:block;src:url(data:font/woff2;base64,${face.data}) format('woff2');}`,
+    )
+    .join("");
+}

@@ -11,7 +11,8 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
-    "clean": "turbo run clean"
+    "clean": "turbo run clean",
+    "fonts:fetch": "node apps/web/scripts/fetch-fontshare-fonts.mjs"
   },
   "devDependencies": {
     "turbo": "^2.4.4",

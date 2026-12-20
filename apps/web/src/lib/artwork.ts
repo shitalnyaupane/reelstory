@@ -2,6 +2,10 @@ import {
   buildSingleFilmDocument,
   type SingleFilmLayout,
 } from "@reelstory/templates";
+import {
+  tmdbBackdropImageUrl,
+  tmdbPosterImageUrl,
+} from "@reelstory/movie-providers";
 import type {
   ArtworkOverride,
   FilmActivity,
@@ -46,13 +50,25 @@ export function effectiveBackdropPath(movie: Movie): string | null {
 }
 
 export function withEffectiveArtwork(movie: Movie): Movie {
-  const backdropNone = movie.artworkOverride?.backdropNone === true;
+  const override = movie.artworkOverride;
+  const posterPath = effectivePosterPath(movie);
+  const backdropPath = effectiveBackdropPath(movie);
+  const backdropNone = override?.backdropNone === true;
+  const posterChanged = override?.posterPath !== undefined;
+  const backdropChanged = backdropNone || override?.backdropPath !== undefined;
 
   return {
     ...movie,
-    posterPath: effectivePosterPath(movie),
-    backdropPath: effectiveBackdropPath(movie),
-    ...(backdropNone ? { backdropUrl: undefined } : {}),
+    posterPath: posterChanged ? posterPath : movie.posterPath,
+    backdropPath: backdropChanged ? backdropPath : movie.backdropPath,
+    posterUrl: posterChanged
+      ? (tmdbPosterImageUrl(posterPath, "preview") ?? movie.posterUrl)
+      : movie.posterUrl,
+    backdropUrl: backdropNone
+      ? undefined
+      : backdropChanged
+        ? (tmdbBackdropImageUrl(backdropPath, "preview") ?? movie.backdropUrl)
+        : movie.backdropUrl,
   };
 }
 

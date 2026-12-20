@@ -430,14 +430,33 @@ export function LibraryView({
                   )}
 
                   <div className="absolute inset-0 bg-gradient-to-t from-bg/95 via-bg/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-3">
-                    <button
-                      type="button"
-                      onClick={() => onSelectFilmForStory({ movie, activity: latestAct })}
-                      className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill bg-accent py-2 text-xs font-semibold text-on-accent shadow-accent transition-colors hover:bg-accent-hover"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Create Story</span>
-                    </button>
+                    <div className="flex w-full flex-col gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onSelectFilmForStory({ movie, activity: latestAct })}
+                        className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill bg-accent py-2 text-xs font-semibold text-on-accent shadow-accent transition-colors hover:bg-accent-hover"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Create Story</span>
+                      </button>
+                      {!movie.tmdbId && (
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setSearchQuery(movie.title);
+                            setTmdbYear(
+                              movie.releaseYear ? String(movie.releaseYear) : ''
+                            );
+                            setTmdbPage(1);
+                          }}
+                          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill border border-line bg-bg/90 py-2 text-xs font-medium text-text backdrop-blur-sm transition-colors hover:border-accent hover:text-accent"
+                        >
+                          <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Find on TMDB</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
 

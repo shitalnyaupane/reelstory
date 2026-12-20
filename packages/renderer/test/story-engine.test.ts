@@ -72,7 +72,7 @@ describe("Story Engine AST & Builder", () => {
     expect(svg).toContain('filter="url(#story-shadow)"');
     expect(svg).toContain("Past Lives");
     expect(svg).toContain("2023 • 106 MIN");
-    expect(svg).toContain("REELSTORY");
+    expect(svg).not.toContain("REELSTORY");
     expect(svg).toContain("INSTAGRAM SAFE ZONE");
     expect(svg).toContain("</svg>");
   });
@@ -128,8 +128,74 @@ describe("Story Engine AST & Builder", () => {
 
       const svg = renderStoryDocumentToSvg(doc);
       expect(svg).toContain("Past Lives");
-      expect(svg).toContain("REELSTORY");
+      expect(svg).not.toContain("REELSTORY");
     }
+  });
+
+  it("never renders the ReelStory watermark in any layout or export mode", () => {
+    const layouts = [
+      "spotlight",
+      "cinematic",
+      "review",
+      "minimal",
+      "poster",
+      "side-review",
+      "half-and-half",
+      "review-card",
+    ] as const;
+    const modes = ["complete", "background", "poster-only"] as const;
+
+    for (const layout of layouts) {
+      const doc = buildSingleFilmDocument(sampleMovie, sampleActivity, {
+        layout,
+      });
+      expect(
+        doc.elements.some((element) => element.type === "footer_mark"),
+      ).toBe(false);
+      for (const renderMode of modes) {
+        const svg = renderStoryDocumentToSvg(doc, { renderMode });
+        expect(svg).not.toContain("REELSTORY");
+        expect(svg).not.toContain("ReelStory");
+      }
+    }
+
+    const top4 = buildTopFourStoryDocument(
+      [
+        sampleMovie,
+        { ...sampleMovie, id: "m-2", title: "Aftersun" },
+        { ...sampleMovie, id: "m-3", title: "Anatomy of a Fall" },
+        { ...sampleMovie, id: "m-4", title: "Perfect Days" },
+      ],
+      "midnight",
+      { title: "TOP FOUR" },
+    );
+    expect(
+      top4.elements.some((element) => element.type === "footer_mark"),
+    ).toBe(false);
+    expect(renderStoryDocumentToSvg(top4)).not.toContain("REELSTORY");
+  });
+
+  it("ignores legacy footer_mark elements from saved documents", () => {
+    const doc = buildSingleFilmDocument(sampleMovie, sampleActivity, {
+      layout: "spotlight",
+    });
+    const legacy = {
+      ...doc,
+      elements: [
+        ...doc.elements,
+        {
+          id: "el-footer",
+          type: "footer_mark" as const,
+          rect: { x: 100, y: 1780, width: 880, height: 40, rotation: 0, zIndex: 3 },
+          style: { fontSize: 20 },
+          content: "REELSTORY",
+        },
+      ],
+    };
+
+    const svg = renderStoryDocumentToSvg(legacy);
+    expect(svg).not.toContain("REELSTORY");
+    expect(svg).not.toContain('id="el-footer"');
   });
 
   it("renders the backdrop image in SVG for all layouts except half-and-half and side-review", () => {

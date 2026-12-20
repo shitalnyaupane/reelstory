@@ -1,5 +1,5 @@
 import {
-  letterboxdAvatarUrl,
+  verifiedLetterboxdAvatarUrl,
   type FilmActivity,
   type Movie,
   type StoryDocument,
@@ -267,32 +267,153 @@ function editorialMeta(movie: Movie): string {
 }
 
 function reviewerName(activity: FilmActivity): string | null {
-  if (activity.letterboxdUsername) return activity.letterboxdUsername;
-  const match = activity.source?.match(/@([A-Za-z0-9_.-]+)/);
-  return match?.[1] ?? null;
+  return activity.letterboxdUsername || null;
+}
+
+function relativeLuminance(color: string): number {
+  const match = color.match(/^#([0-9a-f]{6})$/i);
+  if (!match?.[1]) return 0;
+  const value = parseInt(match[1], 16);
+  const channels = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map(
+    (channel) => {
+      const srgb = channel / 255;
+      return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+    },
+  );
+  return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
+}
+
+function readableInk(color: string): string {
+  return relativeLuminance(color) > 0.179 ? "#0A0A0C" : "#F2EFE8";
+}
+
+function withAlpha(color: string, alpha: number): string {
+  const match = color.match(/^#([0-9a-f]{6})$/i);
+  if (!match?.[1]) return color;
+  const value = parseInt(match[1], 16);
+  const red = (value >> 16) & 255;
+  const green = (value >> 8) & 255;
+  const blue = value & 255;
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+}
+
+function letterSpacingPx(value: string | undefined, fontSize: number): number {
+  const match = value?.match(/^(-?\d*\.?\d+)(em|px)?$/);
+  if (!match?.[1]) return 0;
+  const amount = Number(match[1]);
+  return match[2] === "px" ? amount : amount * fontSize;
+}
+
+function estimateTextWidth(
+  text: string,
+  fontSize: number,
+  letterSpacing: string,
+): number {
+  return (
+    text.length * (fontSize * 0.62 + letterSpacingPx(letterSpacing, fontSize))
+  );
 }
 
 function avatarElement(
   username: string,
+  avatarUrl: string | null,
   rect: StoryElement["rect"],
   palette: CinematicPalette,
+  textColor: string,
 ): StoryElement {
   return {
     id: "el-avatar",
     type: "avatar",
     rect: { ...rect, rotation: 0, zIndex: 5 },
-    style: { fill: palette.ink },
-    content: letterboxdAvatarUrl(username),
+    style: {
+      fill: palette.accent,
+      stroke: withAlpha(textColor, 0.3),
+    },
+    content: avatarUrl ?? "",
     metadata: {
       initial: username.charAt(0).toUpperCase(),
-      initialColor: palette.paper,
+      initialColor: readableInk(palette.accent),
+      borderWidth: 2,
     },
   };
 }
 
-function reviewerAttribution(activity: FilmActivity): string {
-  const name = reviewerName(activity);
-  return name ? `by ${name}` : "";
+interface IdentityOptions {
+  fontSize?: number;
+  letterSpacing?: string;
+  opacity?: number;
+  align?: "left" | "center" | "right";
+  suffix?: string;
+  textColor?: string;
+}
+
+function identityElements(
+  activity: FilmActivity,
+  rect: StoryElement["rect"],
+  palette: CinematicPalette,
+  options: IdentityOptions = {},
+): StoryElement[] {
+  const username = reviewerName(activity);
+  if (!username) return [];
+
+  const fontSize = options.fontSize ?? 17;
+  const letterSpacing = options.letterSpacing ?? "0.08em";
+  const align = options.align ?? "left";
+  const textColor = options.textColor ?? palette.text;
+  const content = `Review by ${username}${options.suffix ?? ""}`;
+  const size = 56;
+  const gap = 12;
+  const textWidth = estimateTextWidth(content, fontSize, letterSpacing);
+  const groupWidth = size + gap + textWidth;
+
+  let avatarX = rect.x;
+  let textRect: StoryElement["rect"] = {
+    ...rect,
+    x: rect.x + size + gap,
+    width: Math.max(80, rect.width - size - gap),
+  };
+
+  if (align === "center") {
+    avatarX = rect.x + (rect.width - groupWidth) / 2;
+    textRect = {
+      ...rect,
+      x: avatarX + size + gap,
+      width: Math.max(80, textWidth + 8),
+    };
+  } else if (align === "right") {
+    avatarX = rect.x + rect.width - textWidth - size - gap;
+    textRect = { ...rect };
+  }
+
+  return [
+    avatarElement(
+      username,
+      verifiedLetterboxdAvatarUrl(activity.letterboxdAvatarUrl),
+      {
+        x: avatarX,
+        y: rect.y + (rect.height - size) / 2,
+        width: size,
+        height: size,
+        rotation: 0,
+        zIndex: 5,
+      },
+      palette,
+      textColor,
+    ),
+    textElement(
+      "el-reviewer",
+      textRect,
+      {
+        fill: textColor,
+        opacity: options.opacity ?? 0.78,
+        fontFamily: monoFont,
+        fontSize,
+        letterSpacing,
+        textAlign: align === "center" ? "left" : align,
+      },
+      content,
+    ),
+  ];
 }
 
 function buildPosterLayout(
@@ -360,34 +481,28 @@ function buildPosterLayout(
   if (stars) elements.push(stars);
 
   elements.push(
-    textElement(
-      "el-reviewer",
-      { x: 90, y: 1512, width: 900, height: 26, rotation: 0, zIndex: 3 },
-      {
-        fill: palette.text,
-        opacity: 0.6,
-        fontFamily: monoFont,
-        fontSize: 17,
-        letterSpacing: "0.24em",
-        textAlign: "center",
-      },
-      reviewerName(activity)
-        ? `REVIEWED BY ${reviewerName(activity)!.toUpperCase()}`
-        : `REVIEW • ${formatDate(activity)}`,
-    ),
-    textElement(
-      "el-footer",
-      { x: 90, y: 1550, width: 900, height: 24, rotation: 0, zIndex: 3 },
-      {
-        fill: palette.text,
-        opacity: 0.42,
-        fontFamily: monoFont,
-        fontSize: 15,
-        letterSpacing: "0.32em",
-        textAlign: "center",
-      },
-      "REELSTORY",
-    ),
+    ...(reviewerName(activity)
+      ? identityElements(
+          activity,
+          { x: 90, y: 1512, width: 900, height: 26, rotation: 0, zIndex: 3 },
+          palette,
+          { align: "center", letterSpacing: "0.24em", opacity: 0.6 },
+        )
+      : [
+          textElement(
+            "el-reviewer",
+            { x: 90, y: 1512, width: 900, height: 26, rotation: 0, zIndex: 3 },
+            {
+              fill: palette.text,
+              opacity: 0.6,
+              fontFamily: monoFont,
+              fontSize: 17,
+              letterSpacing: "0.24em",
+              textAlign: "center",
+            },
+            `REVIEW • ${formatDate(activity)}`,
+          ),
+        ]),
   );
 
   return elements;
@@ -448,16 +563,11 @@ function buildSideReviewLayout(
       reviewText,
       { lineHeightRatio: 1.42, autoFit: true },
     ),
-    textElement(
-      "el-reviewer",
-      { x: 120, y: 1545, width: 840, height: 26, rotation: 0, zIndex: 3 },
-      {
-        fill: palette.metaAccent,
-        fontFamily: monoFont,
-        fontSize: 17,
-        letterSpacing: "0.08em",
-      },
-      reviewerAttribution(activity),
+    ...identityElements(
+      activity,
+      { x: 120, y: 1538, width: 840, height: 26, rotation: 0, zIndex: 3 },
+      palette,
+      { align: "left", textColor: palette.metaAccent },
     ),
   ];
 
@@ -567,16 +677,11 @@ function buildHalfAndHalfLayout(
       reviewText,
       { lineHeightRatio: 1.42, autoFit: true },
     ),
-    textElement(
-      "el-reviewer",
-      { x: 100, y: 1545, width: 880, height: 26, rotation: 0, zIndex: 3 },
-      {
-        fill: palette.metaAccent,
-        fontFamily: monoFont,
-        fontSize: 17,
-        letterSpacing: "0.08em",
-      },
-      reviewerAttribution(activity),
+    ...identityElements(
+      activity,
+      { x: 100, y: 1538, width: 880, height: 26, rotation: 0, zIndex: 3 },
+      palette,
+      { align: "left", textColor: palette.metaAccent },
     ),
   );
 
@@ -629,15 +734,6 @@ function buildReviewCardLayout(
   if (stars) elements.push(stars);
 
   const reviewer = reviewerName(activity);
-  if (reviewer) {
-    elements.push(
-      avatarElement(
-        reviewer,
-        { x: 90, y: 1234, width: 28, height: 28, rotation: 0, zIndex: 5 },
-        palette,
-      ),
-    );
-  }
 
   elements.push(
     dividerElement(
@@ -658,45 +754,31 @@ function buildReviewCardLayout(
       reviewText,
       { lineHeightRatio: 1.55, autoFit: true },
     ),
-    reviewer
-      ? textElement(
-          "el-reviewer",
-          { x: 126, y: 1240, width: 600, height: 26, rotation: 0, zIndex: 4 },
+    ...(reviewer
+      ? identityElements(
+          activity,
+          { x: 126, y: 1240, width: 864, height: 26, rotation: 0, zIndex: 4 },
+          palette,
           {
-            fill: palette.text,
-            opacity: 0.78,
-            fontFamily: monoFont,
-            fontSize: 17,
-            letterSpacing: "0.08em",
+            align: "left",
+            suffix: ` • ${formatDate(activity)}`,
           },
-          `@${reviewer} • ${formatDate(activity)}`,
         )
-      : textElement(
-          "el-date-header",
-          { x: 90, y: 1240, width: 900, height: 26, rotation: 0, zIndex: 4 },
-          {
-            fill: palette.text,
-            opacity: 0.78,
-            fontFamily: monoFont,
-            fontSize: 17,
-            letterSpacing: "0.22em",
-            textAlign: "center",
-          },
-          `REVIEW • ${formatDate(activity)}`,
-        ),
-    textElement(
-      "el-footer",
-      { x: 90, y: 1290, width: 900, height: 24, rotation: 0, zIndex: 4 },
-      {
-        fill: palette.text,
-        opacity: 0.5,
-        fontFamily: monoFont,
-        fontSize: 15,
-        letterSpacing: "0.32em",
-        textAlign: "center",
-      },
-      "REELSTORY",
-    ),
+      : [
+          textElement(
+            "el-date-header",
+            { x: 90, y: 1240, width: 900, height: 26, rotation: 0, zIndex: 4 },
+            {
+              fill: palette.text,
+              opacity: 0.78,
+              fontFamily: monoFont,
+              fontSize: 17,
+              letterSpacing: "0.22em",
+              textAlign: "center",
+            },
+            `REVIEW • ${formatDate(activity)}`,
+          ),
+        ]),
   );
 
   return elements;

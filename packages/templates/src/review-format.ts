@@ -1,4 +1,5 @@
 import type { FilmActivity } from "@reelstory/validation";
+import { reviewFontById } from "@reelstory/ui-tokens";
 
 const reviewFonts = {
   display: '"Cormorant Garamond", Georgia, serif',
@@ -6,12 +7,22 @@ const reviewFonts = {
   mono: '"JetBrains Mono", "Space Mono", monospace',
 } as const;
 
+const genericFamilies = {
+  modern: "sans-serif",
+  "gen-z": "sans-serif",
+  editorial: "serif",
+} as const;
+
 export function reviewFontFamily(
   activity: FilmActivity,
   fallback: string,
 ): string {
   const font = activity.reviewStyle?.font;
-  return font ? reviewFonts[font] : fallback;
+  if (!font) return fallback;
+  if (font in reviewFonts) return reviewFonts[font as keyof typeof reviewFonts];
+  const definition = reviewFontById(font);
+  if (!definition) return fallback;
+  return `"${definition.family}", ${genericFamilies[definition.group]}, ${fallback}`;
 }
 
 export function reviewTextAlign(

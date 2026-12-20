@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import type { Movie, TmdbImage } from "@reelstory/validation";
+import type { FilmActivity, Movie, TmdbImage } from "@reelstory/validation";
+import { buildSingleFilmDocument } from "@reelstory/templates";
+import { renderStoryDocumentToSvg } from "@reelstory/renderer";
+import { tmdbPosterImageUrl } from "@reelstory/movie-providers";
 import {
   artworkRowState,
   artworkState,
@@ -15,6 +18,7 @@ import {
   showsArtworkRows,
   withEffectiveArtwork,
 } from "../src/lib/artwork";
+import { prepareExportDocument } from "../src/lib/export-story";
 
 const movie: Movie = {
   id: "movie-1",
@@ -169,5 +173,80 @@ describe("image filtering", () => {
     expect(imageLanguageLabel(image({ language: "en" }))).toBe("EN");
     expect(isLowResolutionBackdrop(image({ width: 1280 }))).toBe(true);
     expect(isLowResolutionBackdrop(image({ width: 1920 }))).toBe(false);
+  });
+});
+
+describe("poster overrides in every layout", () => {
+  const activity: FilmActivity = {
+    id: "activity-1",
+    movieId: movie.id,
+    type: "watch",
+    watchedDate: "2026-11-28",
+    loggedDate: "2026-11-28T22:30:00Z",
+    rating: 4,
+    reviewText: "A review with **bold** and *italic*.",
+    isRewatch: false,
+    like: false,
+    tags: [],
+    source: "letterboxd_rss",
+    letterboxdUsername: "elextr",
+  };
+  const customPoster = "/custom-poster.jpg";
+  const chosen: Movie = {
+    ...movie,
+    artworkOverride: { posterPath: customPoster },
+  };
+  const effective = withEffectiveArtwork(chosen);
+  const layouts = [
+    "spotlight",
+    "cinematic",
+    "review",
+    "minimal",
+    "poster",
+    "side-review",
+    "half-and-half",
+    "review-card",
+  ] as const;
+
+  for (const layout of layouts) {
+    it(`uses the chosen poster in ${layout}`, () => {
+      const document = buildSingleFilmDocument(effective, activity, {
+        layout,
+        templateId: "noir",
+      });
+      const poster = document.elements.find(
+        (element) => element.type === "poster",
+      );
+      const svg = renderStoryDocumentToSvg(document);
+      const previewUrl = tmdbPosterImageUrl(customPoster, "preview")!;
+
+      expect(poster?.content).toBe(previewUrl);
+      expect(poster?.metadata?.posterPath).toBe(customPoster);
+      expect(svg).toContain(previewUrl);
+      expect(svg).not.toContain(movie.posterUrl);
+      expect(
+        tmdbPosterImageUrl(poster?.metadata?.posterPath as string, "export"),
+      ).toBe(tmdbPosterImageUrl(customPoster, "export"));
+
+      const prepared = prepareExportDocument(document);
+      const exportPoster = prepared.document.elements.find(
+        (element) => element.type === "poster",
+      );
+      const exportUrl = tmdbPosterImageUrl(customPoster, "export")!;
+      expect(exportPoster?.content).toBe(exportUrl);
+      expect(prepared.fallbackUrls.get(exportUrl)).toBe(previewUrl);
+    });
+  }
+
+  it("leaves a movie without an override byte-for-byte unchanged", () => {
+    expect(withEffectiveArtwork(movie)).toEqual(movie);
+
+    const sparse: Movie = {
+      id: "movie-sparse",
+      title: "No Artwork",
+      posterUrl: "",
+      genres: [],
+    };
+    expect(withEffectiveArtwork(sparse)).toEqual(sparse);
   });
 });

@@ -262,6 +262,36 @@ describe("story render modes", () => {
     }
   });
 
+  it("renders an avatar with an initial fallback and optional image", () => {
+    const doc = fixtureDocument();
+    const element: StoryElement = {
+      id: "el-avatar",
+      type: "avatar",
+      rect: { x: 10, y: 10, width: 56, height: 56, rotation: 0, zIndex: 1 },
+      style: { fill: "#E6A94B", stroke: "rgba(242, 239, 232, 0.3)" },
+      content: "https://example.com/avatar.jpg",
+      metadata: { initial: "S", initialColor: "#FFFFFF", borderWidth: 2 },
+    };
+
+    const svg = renderStoryDocumentToSvg({
+      ...doc,
+      elements: [...doc.elements, element],
+    });
+
+    expect(svg).toContain("avatar-clip-el-avatar");
+    expect(svg).toContain(">S</text>");
+    expect(svg).toContain("https://example.com/avatar.jpg");
+    expect(svg).toContain('stroke="rgba(242, 239, 232, 0.3)"');
+    expect(svg).toContain('stroke-width="2"');
+
+    const fallback = renderStoryDocumentToSvg({
+      ...doc,
+      elements: [...doc.elements, { ...element, content: "" }],
+    });
+    expect(fallback).toContain(">S</text>");
+    expect(fallback).not.toContain("https://example.com/avatar.jpg");
+  });
+
   it("uses contain for new poster elements and keeps legacy slice", () => {
     const doc = fixtureDocument();
     const containDoc: StoryDocument = {

@@ -2,6 +2,9 @@ import type {
   Movie,
   FilmActivity,
   ImportedProfile,
+  ImportMeta,
+  LetterboxdFilmRecord,
+  LetterboxdSyncState,
 } from "@reelstory/validation";
 import type {
   IStorageAdapter,
@@ -11,7 +14,12 @@ import type {
 import { InMemoryStorageAdapter } from "./inmemory-adapter";
 
 const DB_NAME = "reelstory_db";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
+const WRITE_CHUNK_SIZE = 200;
+
+function nextTask(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
 
 export class IndexedDbStorageAdapter implements IStorageAdapter {
   private db: IDBDatabase | null = null;
@@ -52,6 +60,18 @@ export class IndexedDbStorageAdapter implements IStorageAdapter {
         if (!db.objectStoreNames.contains("projects")) {
           db.createObjectStore("projects", { keyPath: "id" });
         }
+
+        if (!db.objectStoreNames.contains("letterboxdFilms")) {
+          db.createObjectStore("letterboxdFilms", { keyPath: "key" });
+        }
+
+        if (!db.objectStoreNames.contains("importMeta")) {
+          db.createObjectStore("importMeta", { keyPath: "id" });
+        }
+
+        if (!db.objectStoreNames.contains("syncState")) {
+          db.createObjectStore("syncState", { keyPath: "id" });
+        }
       };
 
       request.onsuccess = () => {
@@ -76,6 +96,43 @@ export class IndexedDbStorageAdapter implements IStorageAdapter {
     }
     const tx = this.db.transaction(storeName, mode);
     return tx.objectStore(storeName);
+  }
+
+  private async putMany(
+    storeName: string,
+    items: unknown[],
+    chunkSize = WRITE_CHUNK_SIZE,
+  ): Promise<void> {
+    if (this.fallback) return;
+    for (let start = 0; start < items.length; start += chunkSize) {
+      const chunk = items.slice(start, start + chunkSize);
+      await new Promise<void>((resolve, reject) => {
+        if (!this.db) {
+          reject(new Error("DB not initialized"));
+          return;
+        }
+        const tx = this.db.transaction(storeName, "readwrite");
+        const store = tx.objectStore(storeName);
+        for (const item of chunk) store.put(item);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      if (start + chunkSize < items.length) await nextTask();
+    }
+  }
+
+  private async clearStore(storeName: string): Promise<void> {
+    if (this.fallback) return;
+    await new Promise<void>((resolve, reject) => {
+      if (!this.db) {
+        resolve();
+        return;
+      }
+      const tx = this.db.transaction(storeName, "readwrite");
+      tx.objectStore(storeName).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
   }
 
   async saveMovies(movies: Movie[]): Promise<void> {
@@ -318,19 +375,129 @@ export class IndexedDbStorageAdapter implements IStorageAdapter {
     });
   }
 
+  async replaceMovies(movies: Movie[]): Promise<void> {
+    if (this.fallback) return this.fallback.replaceMovies(movies);
+    await this.clearStore("movies");
+    await this.putMany("movies", movies);
+  }
+
+  async replaceActivities(activities: FilmActivity[]): Promise<void> {
+    if (this.fallback) return this.fallback.replaceActivities(activities);
+    await this.clearStore("activities");
+    await this.putMany("activities", activities);
+  }
+
+  async clearProfile(): Promise<void> {
+    if (this.fallback) return this.fallback.clearProfile();
+    await this.clearStore("profile");
+  }
+
+  async saveLetterboxdFilms(films: LetterboxdFilmRecord[]): Promise<void> {
+    if (this.fallback) return this.fallback.saveLetterboxdFilms(films);
+    await this.putMany("letterboxdFilms", films);
+  }
+
+  async replaceLetterboxdFilms(films: LetterboxdFilmRecord[]): Promise<void> {
+    if (this.fallback) return this.fallback.replaceLetterboxdFilms(films);
+    await this.clearStore("letterboxdFilms");
+    await this.putMany("letterboxdFilms", films);
+  }
+
+  async saveLetterboxdFilm(film: LetterboxdFilmRecord): Promise<void> {
+    if (this.fallback) return this.fallback.saveLetterboxdFilm(film);
+    await this.putMany("letterboxdFilms", [film]);
+  }
+
+  async getLetterboxdFilms(): Promise<LetterboxdFilmRecord[]> {
+    if (this.fallback) return this.fallback.getLetterboxdFilms();
+
+    return new Promise((resolve, reject) => {
+      try {
+        const store = this.getStore("letterboxdFilms", "readonly");
+        const request = store.getAll();
+        request.onsuccess = () =>
+          resolve((request.result as LetterboxdFilmRecord[] | undefined) ?? []);
+        request.onerror = () => reject(request.error);
+      } catch (error) {
+        reject(error);
+      }
+    });
+  }
+
+  async saveImportMeta(meta: ImportMeta): Promise<void> {
+    if (this.fallback) return this.fallback.saveImportMeta(meta);
+    await this.putMany("importMeta", [meta]);
+  }
+
+  async getImportMeta(): Promise<ImportMeta | null> {
+    if (this.fallback) return this.fallback.getImportMeta();
+
+    return new Promise((resolve, reject) => {
+      try {
+        const store = this.getStore("importMeta", "readonly");
+        const request = store.get("letterboxd-import");
+        request.onsuccess = () =>
+          resolve((request.result as ImportMeta | undefined) ?? null);
+        request.onerror = () => reject(request.error);
+      } catch (error) {
+        reject(error);
+      }
+    });
+  }
+
+  async saveSyncState(state: LetterboxdSyncState): Promise<void> {
+    if (this.fallback) return this.fallback.saveSyncState(state);
+    await this.putMany("syncState", [state]);
+  }
+
+  async getSyncState(): Promise<LetterboxdSyncState | null> {
+    if (this.fallback) return this.fallback.getSyncState();
+
+    return new Promise((resolve, reject) => {
+      try {
+        const store = this.getStore("syncState", "readonly");
+        const request = store.get("letterboxd-sync");
+        request.onsuccess = () =>
+          resolve((request.result as LetterboxdSyncState | undefined) ?? null);
+        request.onerror = () => reject(request.error);
+      } catch (error) {
+        reject(error);
+      }
+    });
+  }
+
+  async clearLetterboxdData(): Promise<void> {
+    if (this.fallback) return this.fallback.clearLetterboxdData();
+    await this.clearStore("letterboxdFilms");
+    await this.clearStore("importMeta");
+    await this.clearStore("syncState");
+    await this.clearStore("profile");
+  }
+
   async clearAll(): Promise<void> {
     if (this.fallback) return this.fallback.clearAll();
 
     return new Promise((resolve, reject) => {
       if (!this.db) return resolve();
       const tx = this.db.transaction(
-        ["movies", "activities", "profile", "projects"],
+        [
+          "movies",
+          "activities",
+          "profile",
+          "projects",
+          "letterboxdFilms",
+          "importMeta",
+          "syncState",
+        ],
         "readwrite",
       );
       tx.objectStore("movies").clear();
       tx.objectStore("activities").clear();
       tx.objectStore("profile").clear();
       tx.objectStore("projects").clear();
+      tx.objectStore("letterboxdFilms").clear();
+      tx.objectStore("importMeta").clear();
+      tx.objectStore("syncState").clear();
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });

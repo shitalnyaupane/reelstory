@@ -132,6 +132,17 @@ export function letterboxdFilmSlugToTitle(slug: string): string {
     .join(" ");
 }
 
-export function letterboxdAvatarUrl(username: string, size = 70): string {
-  return `https://letterboxd.com/${encodeURIComponent(username)}/avatar/${size}/`;
+const letterboxdAvatarHosts = new Set(["a.ltrbxd.com", "secure.gravatar.com"]);
+
+export function verifiedLetterboxdAvatarUrl(
+  value: string | null | undefined,
+): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") return null;
+    return letterboxdAvatarHosts.has(url.hostname) ? url.toString() : null;
+  } catch {
+    return null;
+  }
 }

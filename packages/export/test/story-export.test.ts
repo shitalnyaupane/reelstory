@@ -234,13 +234,19 @@ describe("story image inlining", () => {
       id: "el-valid",
       content: "https://example.com/valid.jpg",
     };
+    const avatar = {
+      ...broken,
+      id: "el-avatar",
+      type: "avatar" as const,
+      content: "https://letterboxd.com/cineast/avatar/70/",
+    };
     const withBroken: StoryDocument = {
       ...document,
-      elements: [...document.elements, broken, brokenDuplicate, valid],
+      elements: [...document.elements, broken, brokenDuplicate, valid, avatar],
     };
 
     const result = await inlineStoryImages(withBroken, loader);
-    expect(loader).toHaveBeenCalledTimes(2);
+    expect(loader).toHaveBeenCalledTimes(3);
     expect(result.failures).toEqual(["https://example.com/broken.jpg"]);
     expect(
       result.document.elements.find((element) => element.id === "el-broken")
@@ -254,6 +260,11 @@ describe("story image inlining", () => {
     expect(
       result.document.elements
         .find((element) => element.id === "el-valid")
+        ?.content?.startsWith("data:image/png;base64,"),
+    ).toBe(true);
+    expect(
+      result.document.elements
+        .find((element) => element.id === "el-avatar")
         ?.content?.startsWith("data:image/png;base64,"),
     ).toBe(true);
   });

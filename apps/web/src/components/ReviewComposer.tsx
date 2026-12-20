@@ -10,6 +10,7 @@ import {
   List,
   Quote,
 } from 'lucide-react';
+import { FontPicker } from '@/components/FontPicker';
 import {
   isQuoteBlockActive,
   toggleQuoteBlocks,
@@ -156,23 +157,12 @@ export function ReviewComposer({
           </button>
         ))}
         <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
-        <select
-          aria-label="Review font"
-          value={style.font ?? ''}
-          onChange={(event) => {
-            const font = event.target.value;
-            onStyleChange({
-              ...style,
-              font: font === '' ? undefined : (font as ReviewStyle['font']),
-            });
-          }}
-          className="h-9 rounded-sm bg-transparent px-2 text-xs text-text focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          <option value="">Template font</option>
-          <option value="display">Display serif</option>
-          <option value="body">Body sans</option>
-          <option value="mono">Mono</option>
-        </select>
+        <FontPicker
+          value={style.font}
+          onChange={(font) =>
+            onStyleChange({ ...style, font: font as ReviewStyle['font'] })
+          }
+        />
       </div>
 
       <textarea

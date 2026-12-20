@@ -210,7 +210,7 @@ describe("cinematic templates", () => {
   it("attributes editorial layouts to the Letterboxd handle when present", () => {
     const handleActivity: FilmActivity = {
       ...activity,
-      source: "@elextr (Letterboxd RSS)",
+      letterboxdUsername: "elextr",
     };
 
     for (const layout of ["side-review", "half-and-half"] as const) {
@@ -221,7 +221,10 @@ describe("cinematic templates", () => {
       expect(
         document.elements.find((element) => element.id === "el-reviewer")
           ?.content,
-      ).toBe("by elextr");
+      ).toBe("Review by elextr");
+      expect(
+        document.elements.find((element) => element.id === "el-avatar")?.type,
+      ).toBe("avatar");
     }
   });
 
@@ -232,15 +235,70 @@ describe("cinematic templates", () => {
     });
 
     expect(
-      document.elements.find((element) => element.id === "el-reviewer")
-        ?.content,
-    ).toBe("");
+      document.elements.find((element) => element.id === "el-reviewer"),
+    ).toBeUndefined();
+    expect(
+      document.elements.find((element) => element.id === "el-avatar"),
+    ).toBeUndefined();
+  });
+
+  it("keeps the poster date line when there is no Letterboxd identity", () => {
+    const document = buildSingleFilmDocument(movie, activity, {
+      layout: "poster",
+      templateId: "noir",
+    });
+    const reviewer = document.elements.find(
+      (element) => element.id === "el-reviewer",
+    );
+
+    expect(reviewer?.content).toMatch(/^REVIEW • /);
+    expect(
+      document.elements.find((element) => element.id === "el-avatar"),
+    ).toBeUndefined();
+  });
+
+  it("keeps every identity line inside the safe zones", () => {
+    const handleActivity: FilmActivity = {
+      ...activity,
+      letterboxdUsername: "elextr",
+    };
+
+    for (const layout of [
+      "poster",
+      "side-review",
+      "half-and-half",
+      "review-card",
+    ] as const) {
+      const document = buildSingleFilmDocument(movie, handleActivity, {
+        layout,
+        templateId: "noir",
+      });
+      const avatar = document.elements.find(
+        (element) => element.id === "el-avatar",
+      );
+      const reviewer = document.elements.find(
+        (element) => element.id === "el-reviewer",
+      );
+
+      expect(avatar?.rect.width).toBe(56);
+      expect(avatar?.rect.height).toBe(56);
+      expect(avatar!.rect.x).toBeGreaterThanOrEqual(65);
+      expect(avatar!.rect.x + avatar!.rect.width).toBeLessThanOrEqual(1015);
+      expect(avatar!.rect.y).toBeGreaterThanOrEqual(269);
+      expect(avatar!.rect.y + avatar!.rect.height).toBeLessThanOrEqual(1580);
+      expect(reviewer?.content).toContain("Review by elextr");
+      expect(avatar!.rect.x + avatar!.rect.width).toBeLessThanOrEqual(
+        reviewer!.rect.x,
+      );
+    }
   });
 
   it("adds the Letterboxd avatar and username to the review card", () => {
     const handleActivity: FilmActivity = {
       ...activity,
       letterboxdUsername: "elextr",
+      letterboxdAvatarUrl:
+        "https://a.ltrbxd.com/resized/avatar/upload/1/2/7/8/8/7/2/shard/avtr-0-80-0-80-crop.jpg",
     };
     const document = buildSingleFilmDocument(movie, handleActivity, {
       layout: "review-card",
@@ -251,12 +309,70 @@ describe("cinematic templates", () => {
       (element) => element.id === "el-avatar",
     );
     expect(avatar?.type).toBe("avatar");
-    expect(avatar?.content).toBe("https://letterboxd.com/elextr/avatar/70/");
+    expect(avatar?.content).toBe(handleActivity.letterboxdAvatarUrl);
 
     const reviewer = document.elements.find(
       (element) => element.id === "el-reviewer",
     );
-    expect(reviewer?.content).toContain("@elextr");
+    expect(reviewer?.content).toContain("Review by elextr");
+  });
+
+  it("ignores avatar URLs outside the verified Letterboxd image hosts", () => {
+    const handleActivity: FilmActivity = {
+      ...activity,
+      letterboxdUsername: "elextr",
+      letterboxdAvatarUrl: "https://letterboxd.com/elextr/avatar/70/",
+    };
+    const document = buildSingleFilmDocument(movie, handleActivity, {
+      layout: "review-card",
+      templateId: "noir",
+    });
+    const avatar = document.elements.find(
+      (element) => element.id === "el-avatar",
+    );
+
+    expect(avatar?.content).toBe("");
+    expect(avatar?.metadata?.initial).toBe("E");
+  });
+
+  it("does not infer identity from the activity source string", () => {
+    const sourceOnly: FilmActivity = {
+      ...activity,
+      source: "@elextr (Letterboxd RSS)",
+    };
+    const document = buildSingleFilmDocument(movie, sourceOnly, {
+      layout: "side-review",
+      templateId: "noir",
+    });
+
+    expect(
+      document.elements.find((element) => element.id === "el-reviewer"),
+    ).toBeUndefined();
+    expect(
+      document.elements.find((element) => element.id === "el-avatar"),
+    ).toBeUndefined();
+  });
+
+  it("draws a 56px accent avatar with an initial fallback", () => {
+    const handleActivity: FilmActivity = {
+      ...activity,
+      letterboxdUsername: "elextr",
+    };
+    const document = buildSingleFilmDocument(movie, handleActivity, {
+      layout: "review-card",
+      templateId: "noir",
+    });
+    const avatar = document.elements.find(
+      (element) => element.id === "el-avatar",
+    );
+
+    expect(avatar?.rect.width).toBe(56);
+    expect(avatar?.rect.height).toBe(56);
+    expect(avatar?.style.fill).toBe("#E6A94B");
+    expect(avatar?.style.stroke).toBe("rgba(242, 239, 232, 0.3)");
+    expect(avatar?.metadata?.initial).toBe("E");
+    expect(avatar?.metadata?.initialColor).toBe("#0A0A0C");
+    expect(avatar?.metadata?.borderWidth).toBe(2);
   });
 
   it("asks the renderer to fit long reviews and uppercase the half-and-half title", () => {

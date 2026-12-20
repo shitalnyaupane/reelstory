@@ -154,28 +154,6 @@ export function buildTopFourStoryDocument(
     });
   }
 
-  elements.push({
-    id: "el-top4-footer",
-    type: "footer_mark",
-    rect: {
-      x: 100,
-      y: canvasHeight - 140,
-      width: 880,
-      height: 40,
-      rotation: 0,
-      zIndex: 3,
-    },
-    style: {
-      fill: text,
-      opacity: 0.55,
-      fontFamily: '"Space Mono", "JetBrains Mono", monospace',
-      fontSize: 20,
-      letterSpacing: "0.35em",
-      textAlign: "center",
-    },
-    content: "REELSTORY",
-  });
-
   return {
     version: "1.0.0",
     id: `doc-top4-${Date.now()}`,

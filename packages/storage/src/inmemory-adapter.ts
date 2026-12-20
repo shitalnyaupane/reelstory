@@ -2,6 +2,9 @@ import type {
   Movie,
   FilmActivity,
   ImportedProfile,
+  ImportMeta,
+  LetterboxdFilmRecord,
+  LetterboxdSyncState,
 } from "@reelstory/validation";
 import type {
   IStorageAdapter,
@@ -14,6 +17,9 @@ export class InMemoryStorageAdapter implements IStorageAdapter {
   private activities = new Map<string, FilmActivity>();
   private projects = new Map<string, StoryProject>();
   private profile: ImportedProfile | null = null;
+  private letterboxdFilms = new Map<string, LetterboxdFilmRecord>();
+  private importMeta: ImportMeta | null = null;
+  private syncState: LetterboxdSyncState | null = null;
   private settings: UserSettings = {
     theme: "dark",
     defaultTemplateId: "noir",
@@ -33,6 +39,11 @@ export class InMemoryStorageAdapter implements IStorageAdapter {
     return this.movies.get(id) || null;
   }
 
+  async replaceMovies(movies: Movie[]): Promise<void> {
+    this.movies.clear();
+    await this.saveMovies(movies);
+  }
+
   async saveActivities(activities: FilmActivity[]): Promise<void> {
     activities.forEach((a) => this.activities.set(a.id, a));
   }
@@ -47,12 +58,61 @@ export class InMemoryStorageAdapter implements IStorageAdapter {
     );
   }
 
+  async replaceActivities(activities: FilmActivity[]): Promise<void> {
+    this.activities.clear();
+    await this.saveActivities(activities);
+  }
+
   async saveProfile(profile: ImportedProfile): Promise<void> {
     this.profile = profile;
   }
 
   async getProfile(): Promise<ImportedProfile | null> {
     return this.profile;
+  }
+
+  async clearProfile(): Promise<void> {
+    this.profile = null;
+  }
+
+  async saveLetterboxdFilms(films: LetterboxdFilmRecord[]): Promise<void> {
+    films.forEach((film) => this.letterboxdFilms.set(film.key, film));
+  }
+
+  async replaceLetterboxdFilms(films: LetterboxdFilmRecord[]): Promise<void> {
+    this.letterboxdFilms.clear();
+    await this.saveLetterboxdFilms(films);
+  }
+
+  async saveLetterboxdFilm(film: LetterboxdFilmRecord): Promise<void> {
+    this.letterboxdFilms.set(film.key, film);
+  }
+
+  async getLetterboxdFilms(): Promise<LetterboxdFilmRecord[]> {
+    return Array.from(this.letterboxdFilms.values());
+  }
+
+  async saveImportMeta(meta: ImportMeta): Promise<void> {
+    this.importMeta = meta;
+  }
+
+  async getImportMeta(): Promise<ImportMeta | null> {
+    return this.importMeta;
+  }
+
+  async saveSyncState(state: LetterboxdSyncState): Promise<void> {
+    this.syncState = state;
+  }
+
+  async getSyncState(): Promise<LetterboxdSyncState | null> {
+    return this.syncState;
+  }
+
+  async clearLetterboxdData(): Promise<void> {
+    this.letterboxdFilms.clear();
+    this.importMeta = null;
+    this.syncState = null;
+    this.profile = null;
   }
 
   async saveSettings(settings: Partial<UserSettings>): Promise<void> {
@@ -86,5 +146,8 @@ export class InMemoryStorageAdapter implements IStorageAdapter {
     this.activities.clear();
     this.projects.clear();
     this.profile = null;
+    this.letterboxdFilms.clear();
+    this.importMeta = null;
+    this.syncState = null;
   }
 }

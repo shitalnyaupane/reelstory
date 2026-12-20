@@ -114,7 +114,31 @@ export const ReviewAlignSchema = z.enum(["left", "center", "right"]);
 
 export type ReviewAlign = z.infer<typeof ReviewAlignSchema>;
 
-export const ReviewFontSchema = z.enum(["display", "body", "mono"]);
+export const ReviewFontSchema = z.enum([
+  "display",
+  "body",
+  "mono",
+  "general-sans",
+  "satoshi",
+  "switzer",
+  "inter",
+  "manrope",
+  "plus-jakarta-sans",
+  "dm-sans",
+  "onest",
+  "instrument-sans",
+  "albert-sans",
+  "clash-display",
+  "cabinet-grotesk",
+  "bricolage-grotesque",
+  "unbounded",
+  "syne",
+  "space-grotesk",
+  "sentient",
+  "gambetta",
+  "instrument-serif",
+  "gloock",
+]);
 
 export type ReviewFont = z.infer<typeof ReviewFontSchema>;
 
@@ -138,7 +162,9 @@ export const FilmActivitySchema = z.object({
   tags: z.array(z.string()).default([]),
   source: ActivitySourceSchema,
   letterboxdUsername: z.string().optional(),
+  letterboxdAvatarUrl: z.string().optional(),
   reviewStyle: ReviewStyleSchema.optional(),
+  studioReview: z.boolean().optional(),
 });
 
 export type FilmActivity = z.infer<typeof FilmActivitySchema>;

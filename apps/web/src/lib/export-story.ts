@@ -14,6 +14,9 @@ import {
 } from "@reelstory/movie-providers";
 import { renderStoryDocumentToSvg } from "@reelstory/renderer";
 import type { StoryDocument } from "@reelstory/validation";
+import { verifiedLetterboxdAvatarUrl } from "@reelstory/validation";
+import { reviewFontForFamily } from "@reelstory/ui-tokens";
+import { isFontshareFont, reviewFontFacesForExport } from "./font-loader";
 
 const IMAGE_TIMEOUT_MS = 8000;
 
@@ -80,7 +83,7 @@ async function fetchImageAsDataUrl(
   }
 }
 
-function prepareExportDocument(document: StoryDocument): {
+export function prepareExportDocument(document: StoryDocument): {
   document: StoryDocument;
   fallbackUrls: Map<string, string>;
 } {
@@ -122,6 +125,20 @@ function prepareExportDocument(document: StoryDocument): {
   };
 }
 
+function reviewFontId(document: StoryDocument): string | undefined {
+  for (const element of document.elements) {
+    const font = reviewFontForFamily(element.style?.fontFamily);
+    if (font) return font.id;
+  }
+  return undefined;
+}
+
+function exportImageUrl(url: string): string {
+  return verifiedLetterboxdAvatarUrl(url)
+    ? `/api/letterboxd-avatar?url=${encodeURIComponent(url)}`
+    : url;
+}
+
 async function createStoryExport(
   document: StoryDocument,
   options: ExportStoryOptions,
@@ -134,7 +151,7 @@ async function createStoryExport(
     prepared.document,
     async (url) => {
       try {
-        return await fetchImageAsDataUrl(url);
+        return await fetchImageAsDataUrl(exportImageUrl(url));
       } catch {
         const fallbackUrl = prepared.fallbackUrls.get(url);
         if (!fallbackUrl) throw new Error(`Could not load ${url}`);
@@ -144,8 +161,29 @@ async function createStoryExport(
     },
   );
 
-  const { buildFontFaceCss } = await import("@reelstory/renderer/fonts");
-  const fontFaceCss = buildFontFaceCss();
+  const { buildFontFaceCss, buildReviewFontFaceCss } =
+    await import("@reelstory/renderer/fonts");
+  const fontId = reviewFontId(inlineResult.document);
+  let fontFaceCss = buildFontFaceCss();
+  let fontWarning: string | null = null;
+
+  if (fontId) {
+    try {
+      const externalFaces = isFontshareFont(fontId)
+        ? await reviewFontFacesForExport(fontId)
+        : [];
+      const selectedCss = await buildReviewFontFaceCss(fontId, externalFaces);
+      if (selectedCss) {
+        fontFaceCss = selectedCss;
+      } else {
+        fontWarning =
+          "The selected review font could not be loaded. The export uses the template font instead.";
+      }
+    } catch {
+      fontWarning =
+        "The selected review font could not be loaded. The export uses the template font instead.";
+    }
+  }
 
   const svg = renderStoryDocumentToSvg(inlineResult.document, {
     renderMode: plan.renderMode,
@@ -162,6 +200,7 @@ async function createStoryExport(
   });
 
   const warnings: string[] = [];
+  if (fontWarning) warnings.push(fontWarning);
   if (inlineResult.failures.length > 0) {
     warnings.push(
       `Could not load ${inlineResult.failures.length} image${

@@ -1,3 +1,4 @@
+import { reviewFontForFamily } from "@reelstory/ui-tokens";
 import {
   parseReviewBlocks,
   type StoryDocument,
@@ -357,6 +358,8 @@ function renderAvatar(element: StoryElement): string {
       ? element.metadata.initialColor
       : "#F2EFE8";
   const fontSize = Math.max(9, Math.round(height * 0.44));
+  const borderColor = element.style.stroke || "rgba(255,255,255,0.28)";
+  const borderWidth = numberMetadata(element, "borderWidth") ?? 1.5;
   const clipId = `avatar-clip-${element.id}`;
 
   return `
@@ -373,7 +376,7 @@ function renderAvatar(element: StoryElement): string {
           ? `<image href="${escapeXml(element.content)}" width="${width}" height="${height}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})" />`
           : ""
       }
-      <circle cx="${width / 2}" cy="${height / 2}" r="${Math.max(1, radius - 1)}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.5" />
+      <circle cx="${width / 2}" cy="${height / 2}" r="${Math.max(1, radius - borderWidth / 2)}" fill="none" stroke="${borderColor}" stroke-width="${borderWidth}" />
     </g>
   `;
 }
@@ -403,8 +406,11 @@ function renderText(element: StoryElement): string {
     lineHeightRatio !== undefined
       ? size * lineHeightRatio
       : (absoluteLineHeight ?? size * 1.25);
+  const charWidthFactor =
+    reviewFontForFamily(fontFamily)?.charWidthFactor ?? 0.52;
   const charsFor = (size: number) =>
-    configuredMaxChars ?? Math.max(16, Math.floor(width / (size * 0.52)));
+    configuredMaxChars ??
+    Math.max(16, Math.floor(width / (size * charWidthFactor)));
 
   let fontSize = authoredFontSize;
   let lineHeight = lineHeightFor(fontSize);
@@ -650,8 +656,7 @@ export function renderStoryDocumentToSvg(
       }
 
       case "text":
-      case "date_badge":
-      case "footer_mark": {
+      case "date_badge": {
         elementsSvg += renderText(el);
         break;
       }

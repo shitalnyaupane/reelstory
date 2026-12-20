@@ -31,3 +31,6 @@ Thumbs.db
 
 # Hallmark artifacts
 .hallmark/
+
+# Fontshare fonts (ITF FFL, fetched locally)
+apps/web/public/fonts/fontshare/
