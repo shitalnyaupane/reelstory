@@ -110,7 +110,7 @@ export const ActivitySourceSchema = z.enum([
 
 export type ActivitySource = z.infer<typeof ActivitySourceSchema>;
 
-export const ReviewAlignSchema = z.enum(["left", "center", "right"]);
+export const ReviewAlignSchema = z.enum(["left", "center", "right", "justify"]);
 
 export type ReviewAlign = z.infer<typeof ReviewAlignSchema>;
 
@@ -288,7 +288,7 @@ export const ElementStyleSchema = z.object({
   fontSize: z.number().positive().optional(),
   fontWeight: z.string().optional(),
   fontStyle: z.enum(["normal", "italic"]).optional(),
-  textAlign: z.enum(["left", "center", "right"]).optional(),
+  textAlign: z.enum(["left", "center", "right", "justify"]).optional(),
   letterSpacing: z.string().optional(),
   lineHeight: z.number().optional(),
   borderRadius: z.number().nonnegative().optional(),

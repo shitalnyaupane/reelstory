@@ -101,6 +101,7 @@ interface LaidOutLine {
   prefix?: string;
   quote?: boolean;
   blank?: boolean;
+  lastOfParagraph?: boolean;
 }
 
 interface QuoteRange {
@@ -229,6 +230,7 @@ function layoutParagraph(
     runs,
     prefix: index === 0 ? prefix : bullet ? "   " : "",
     quote,
+    lastOfParagraph: index === wrapped.length - 1,
   }));
 }
 
@@ -438,6 +440,7 @@ function renderText(element: StoryElement): string {
   }
 
   const align = style.textAlign ?? "left";
+  const isJustify = align === "justify";
   const anchor =
     align === "center" ? "middle" : align === "right" ? "end" : "start";
   const quoteIndent = Math.round(fontSize * 0.9);
@@ -446,6 +449,12 @@ function renderText(element: StoryElement): string {
     if (align === "center") return x + indent + (width - indent) / 2;
     if (align === "right") return x + width;
     return x + indent;
+  };
+  const lineStretch = (line: LaidOutLine) => {
+    if (!isJustify || line.blank || line.lastOfParagraph) return "";
+    const available = width - (line.quote === true ? quoteIndent : 0);
+    if (available <= 0) return "";
+    return ` textLength="${available}" lengthAdjust="spacing"`;
   };
 
   const ruleWidth = Math.max(1, Math.round(fontSize * 0.06));
@@ -500,7 +509,7 @@ function renderText(element: StoryElement): string {
 
     svg += `<tspan x="${lineX(line.quote === true)}" dy="${
       idx === 0 ? 0 : lineHeight
-    }">${plain !== null ? escapeXml(plain) : tspans}</tspan>`;
+    }"${lineStretch(line)}>${plain !== null ? escapeXml(plain) : tspans}</tspan>`;
   });
 
   svg += `</text>`;

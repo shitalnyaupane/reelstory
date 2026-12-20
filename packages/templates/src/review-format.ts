@@ -27,7 +27,7 @@ export function reviewFontFamily(
 
 export function reviewTextAlign(
   activity: FilmActivity,
-  fallback: "left" | "center" | "right",
-): "left" | "center" | "right" {
+  fallback: "left" | "center" | "right" | "justify",
+): "left" | "center" | "right" | "justify" {
   return activity.reviewStyle?.align ?? fallback;
 }

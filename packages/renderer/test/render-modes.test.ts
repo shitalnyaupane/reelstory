@@ -207,7 +207,9 @@ describe("story render modes", () => {
 
     expect(svg).toContain('id="el-mixed-quote-rule-0"');
     expect(svg).toContain('<tspan font-style="italic">quoted passage</tspan>');
-    expect(svg).not.toContain('<tspan font-style="italic">my own words</tspan>');
+    expect(svg).not.toContain(
+      '<tspan font-style="italic">my own words</tspan>',
+    );
     expect(svg).not.toContain("“quoted");
     expect(svg).not.toContain("my own words”");
   });
@@ -243,7 +245,14 @@ describe("story render modes", () => {
       const element: StoryElement = {
         id: "el-align",
         type: "text",
-        rect: { x: 100, y: 100, width: 800, height: 400, rotation: 0, zIndex: 1 },
+        rect: {
+          x: 100,
+          y: 100,
+          width: 800,
+          height: 400,
+          rotation: 0,
+          zIndex: 1,
+        },
         style: { fontSize: 30, textAlign: align },
         content: "> aligned quote",
         metadata: { maxCharsPerLine: 40 },
@@ -260,6 +269,28 @@ describe("story render modes", () => {
     for (const align of ["left", "center", "right"] as const) {
       expect(make(align)).toContain('id="el-align-quote-rule-0" x="102"');
     }
+  });
+
+  it("stretches justified lines except the last line of a paragraph", () => {
+    const doc = fixtureDocument();
+    const element: StoryElement = {
+      id: "el-justify",
+      type: "text",
+      rect: { x: 100, y: 100, width: 800, height: 400, rotation: 0, zIndex: 1 },
+      style: { fontSize: 30, textAlign: "justify" },
+      content: "one two three four five six seven eight",
+      metadata: { maxCharsPerLine: 18 },
+    };
+
+    const svg = renderStoryDocumentToSvg({
+      ...doc,
+      elements: [...doc.elements, element],
+    });
+
+    expect(svg.match(/textLength="800" lengthAdjust="spacing"/g)).toHaveLength(
+      2,
+    );
+    expect(svg).toContain(">eight</tspan>");
   });
 
   it("renders an avatar with an initial fallback and optional image", () => {

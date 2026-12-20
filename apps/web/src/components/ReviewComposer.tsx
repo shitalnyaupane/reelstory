@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import {
   AlignCenter,
+  AlignJustify,
   AlignLeft,
   AlignRight,
   Bold,
@@ -29,6 +30,7 @@ const alignOptions = [
   { id: 'left', label: 'Align left', Icon: AlignLeft },
   { id: 'center', label: 'Align center', Icon: AlignCenter },
   { id: 'right', label: 'Align right', Icon: AlignRight },
+  { id: 'justify', label: 'Justify', Icon: AlignJustify },
 ] as const;
 
 export function ReviewComposer({
