@@ -674,6 +674,13 @@ export default function HomePage() {
               onSelectFilmForStory={handleCreateStory}
               onAddTmdbMovie={handleAddTmdbMovie}
               onOpenImport={() => setIsImportModalOpen(true)}
+              onSyncRecent={
+                importedProfile
+                  ? () => syncProfile(importedProfile.username)
+                  : undefined
+              }
+              isSyncing={isSyncing}
+              canSync={Boolean(importedProfile)}
             />
           ) : activeTab === 'templates' ? (
             <TemplateGalleryView

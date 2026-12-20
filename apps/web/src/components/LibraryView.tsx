@@ -12,8 +12,13 @@ import {
   Calendar,
   History,
   Film,
+  RefreshCw,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react';
 import { fallbackActivityForMovie } from '@/lib/film-activity';
+import type { SyncOutcome } from '@/components/ImportModal';
 
 interface LibraryViewProps {
   movies: Movie[];
@@ -21,6 +26,9 @@ interface LibraryViewProps {
   onSelectFilmForStory: (item: FilmWithActivity) => void;
   onAddTmdbMovie: (movie: TmdbMovie) => Promise<void>;
   onOpenImport: () => void;
+  onSyncRecent?: () => Promise<SyncOutcome>;
+  isSyncing?: boolean;
+  canSync?: boolean;
 }
 
 export function LibraryView({
@@ -29,6 +37,9 @@ export function LibraryView({
   onSelectFilmForStory,
   onAddTmdbMovie,
   onOpenImport,
+  onSyncRecent,
+  isSyncing = false,
+  canSync = false,
 }: LibraryViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [tmdbYear, setTmdbYear] = useState('');
@@ -45,6 +56,21 @@ export function LibraryView({
   >('all');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'rating' | 'title'>('newest');
   const [selectedMovieForHistory, setSelectedMovieForHistory] = useState<Movie | null>(null);
+  const [syncOutcome, setSyncOutcome] = useState<SyncOutcome | null>(null);
+
+  const handleSyncRecent = async () => {
+    if (!onSyncRecent || isSyncing) return;
+    setSyncOutcome(null);
+    try {
+      setSyncOutcome(await onSyncRecent());
+    } catch (error) {
+      setSyncOutcome({
+        added: 0,
+        updated: 0,
+        error: error instanceof Error ? error.message : 'Could not sync recent events.',
+      });
+    }
+  };
 
   useEffect(() => {
     const query = searchQuery.trim();
@@ -167,14 +193,61 @@ export function LibraryView({
           </p>
         </div>
 
-        <button
-          onClick={onOpenImport}
-          className="inline-flex min-h-11 items-center gap-2 self-start rounded-sm border border-line px-4 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-accent md:self-auto"
-        >
-          <Film className="w-4 h-4" />
-          <span>Import More Films</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+          <button
+            type="button"
+            onClick={() => void handleSyncRecent()}
+            disabled={!canSync || isSyncing || !onSyncRecent}
+            title={canSync ? 'Sync recent Letterboxd activity' : 'Connect a Letterboxd profile to sync recent events'}
+            aria-busy={isSyncing}
+            className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-line px-4 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isSyncing ? (
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
+            )}
+            <span>{isSyncing ? 'Syncing…' : 'Sync Recent Events'}</span>
+          </button>
+
+          <button
+            onClick={onOpenImport}
+            className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-line px-4 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <Film className="w-4 h-4" />
+            <span>Import More Films</span>
+          </button>
+        </div>
       </div>
+
+      {syncOutcome && (
+        <div
+          role={syncOutcome.error ? 'alert' : 'status'}
+          className={`flex items-start gap-2.5 rounded-sm border p-3.5 text-xs ${
+            syncOutcome.error
+              ? 'border-error/30 bg-error/10 text-error'
+              : 'border-success/30 bg-success/10 text-success'
+          }`}
+        >
+          {syncOutcome.error ? (
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          )}
+          <span className="flex-1">
+            {syncOutcome.error
+              ? syncOutcome.error
+              : `Synced ${syncOutcome.added} new entries and updated ${syncOutcome.updated}.`}
+          </span>
+          <button
+            type="button"
+            onClick={() => setSyncOutcome(null)}
+            className="shrink-0 text-[11px] font-medium hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center justify-between">
         <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
