@@ -35,7 +35,7 @@ import type {
   TmdbMovie,
 } from '@reelstory/validation';
 import { MovieSchema } from '@reelstory/validation';
-import { TmdbClient } from '@reelstory/movie-providers';
+import { moviePosterUrl, TmdbClient } from '@reelstory/movie-providers';
 import {
   movieIdForFilmKey,
   parseLetterboxdRss,
@@ -886,6 +886,13 @@ export default function HomePage() {
                         id="studio-review"
                         value={studioReview.draft}
                         style={studioReview.draftStyle}
+                        posterUrl={
+                          selectedFilm
+                            ? moviePosterUrl(selectedFilm.movie, 'thumbnail')
+                            : null
+                        }
+                        paletteText={selectedTemplate.text}
+                        paletteAccent={selectedTemplate.accent}
                         onChange={(text) =>
                           setStudioReview((state) =>
                             state ? editStudioReview(state, text) : state

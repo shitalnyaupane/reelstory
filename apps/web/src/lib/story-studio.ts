@@ -34,7 +34,8 @@ export function hasReviewStyle(style: ReviewStyle | undefined): boolean {
     style.font ||
     style.color ||
     style.highlight ||
-    style.underline,
+    style.underline ||
+    (style.spans && style.spans.length > 0),
   );
 }
 
@@ -47,7 +48,8 @@ export function reviewStylesEqual(
     (a?.font ?? null) === (b?.font ?? null) &&
     (a?.color ?? null) === (b?.color ?? null) &&
     (a?.highlight ?? null) === (b?.highlight ?? null) &&
-    Boolean(a?.underline) === Boolean(b?.underline)
+    Boolean(a?.underline) === Boolean(b?.underline) &&
+    JSON.stringify(a?.spans ?? []) === JSON.stringify(b?.spans ?? [])
   );
 }
 

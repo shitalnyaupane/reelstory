@@ -41,7 +41,7 @@ export function reviewTextStyle(
   fallback: { align?: ReviewAlign; fill: string },
 ): Pick<
   ElementStyle,
-  "textAlign" | "fill" | "textDecoration" | "highlightColor"
+  "textAlign" | "fill" | "textDecoration" | "highlightColor" | "spans"
 > {
   const style = activity.reviewStyle ?? {};
   const align = style.align ?? fallback.align;
@@ -51,5 +51,6 @@ export function reviewTextStyle(
     fill: style.color ?? fallback.fill,
     ...(style.underline ? { textDecoration: "underline" as const } : {}),
     ...(style.highlight ? { highlightColor: style.highlight } : {}),
+    ...(style.spans && style.spans.length > 0 ? { spans: style.spans } : {}),
   };
 }

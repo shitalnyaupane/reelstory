@@ -3,6 +3,7 @@ export type ReviewBlockType = "quote" | "normal";
 export interface ReviewBlock {
   type: ReviewBlockType;
   lines: string[];
+  lineStarts?: number[];
 }
 
 export interface ReviewSelection {
@@ -22,23 +23,39 @@ function normalizeNewlines(markdown: string): string {
 }
 
 export function parseReviewBlocks(markdown: string): ReviewBlock[] {
+  return parseReviewBlocksWithStarts(markdown).map((block) => ({
+    type: block.type,
+    lines: block.lines,
+  }));
+}
+
+export function parseReviewBlocksWithStarts(markdown: string): ReviewBlock[] {
   const blocks: ReviewBlock[] = [];
   let current: ReviewBlock | null = null;
 
   const flush = () => {
     if (!current) return;
     const lines = [...current.lines];
-    while (lines.length > 0 && lines[0]!.trim() === "") lines.shift();
+    const starts = [...(current.lineStarts ?? [])];
+    while (lines.length > 0 && lines[0]!.trim() === "") {
+      lines.shift();
+      starts.shift();
+    }
     while (lines.length > 0 && lines[lines.length - 1]!.trim() === "") {
       lines.pop();
+      starts.pop();
     }
     if (lines.length > 0) {
-      blocks.push({ type: current.type, lines });
+      blocks.push({ type: current.type, lines, lineStarts: starts });
     }
     current = null;
   };
 
+  let offset = 0;
   for (const line of normalizeNewlines(markdown).split("\n")) {
+    const lineStart = offset;
+    offset += line.length + 1;
+
     if (line.trim() === "") {
       flush();
       continue;
@@ -49,8 +66,9 @@ export function parseReviewBlocks(markdown: string): ReviewBlock[] {
     const body = match ? line.slice(match[0].length) : line;
 
     if (current && current.type !== type) flush();
-    if (!current) current = { type, lines: [] };
+    if (!current) current = { type, lines: [], lineStarts: [] };
     current.lines.push(body);
+    current.lineStarts!.push(lineStart + (match ? match[0].length : 0));
   }
 
   flush();

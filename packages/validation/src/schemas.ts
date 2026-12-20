@@ -142,12 +142,23 @@ export const ReviewFontSchema = z.enum([
 
 export type ReviewFont = z.infer<typeof ReviewFontSchema>;
 
+export const ReviewSpanSchema = z.object({
+  start: z.number().int().nonnegative(),
+  end: z.number().int().nonnegative(),
+  color: z.string().optional(),
+  highlight: z.string().optional(),
+  underline: z.boolean().optional(),
+});
+
+export type ReviewSpan = z.infer<typeof ReviewSpanSchema>;
+
 export const ReviewStyleSchema = z.object({
   align: ReviewAlignSchema.optional(),
   font: ReviewFontSchema.optional(),
   color: z.string().optional(),
   highlight: z.string().optional(),
   underline: z.boolean().optional(),
+  spans: z.array(ReviewSpanSchema).optional(),
 });
 
 export type ReviewStyle = z.infer<typeof ReviewStyleSchema>;
@@ -294,6 +305,7 @@ export const ElementStyleSchema = z.object({
   textAlign: z.enum(["left", "center", "right", "justify"]).optional(),
   textDecoration: z.enum(["underline"]).optional(),
   highlightColor: z.string().optional(),
+  spans: z.array(ReviewSpanSchema).optional(),
   letterSpacing: z.string().optional(),
   lineHeight: z.number().optional(),
   borderRadius: z.number().nonnegative().optional(),

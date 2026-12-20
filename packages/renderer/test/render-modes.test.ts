@@ -271,6 +271,163 @@ describe("story render modes", () => {
     }
   });
 
+  it("renders mixed span styles on one line", () => {
+    const doc = fixtureDocument();
+    const element: StoryElement = {
+      id: "el-mixed",
+      type: "text",
+      rect: { x: 100, y: 100, width: 800, height: 300, rotation: 0, zIndex: 1 },
+      style: {
+        fontSize: 30,
+        spans: [
+          { start: 0, end: 5, color: "#FF0000", underline: true },
+          { start: 6, end: 10, color: "#00FF00" },
+        ],
+      },
+      content: "alpha beta gamma",
+      metadata: { maxCharsPerLine: 60 },
+    };
+
+    const svg = renderStoryDocumentToSvg({
+      ...doc,
+      elements: [...doc.elements, element],
+    });
+
+    expect(svg).toContain('fill="#FF0000"');
+    expect(svg).toContain('fill="#00FF00"');
+    expect(svg).toContain('text-decoration="underline"');
+  });
+
+  it("keeps a span highlight across a wrapped line", () => {
+    const doc = fixtureDocument();
+    const element: StoryElement = {
+      id: "el-wrap",
+      type: "text",
+      rect: { x: 100, y: 100, width: 400, height: 300, rotation: 0, zIndex: 1 },
+      style: {
+        fontSize: 30,
+        spans: [{ start: 6, end: 16, highlight: "#F5D547" }],
+      },
+      content: "alpha beta gamma delta",
+      metadata: { maxCharsPerLine: 11 },
+    };
+
+    const svg = renderStoryDocumentToSvg({
+      ...doc,
+      elements: [...doc.elements, element],
+    });
+
+    expect(svg.match(/rx="4" fill="#F5D547"/g)).toHaveLength(2);
+  });
+
+  it("applies spans inside quote blocks", () => {
+    const doc = fixtureDocument();
+    const element: StoryElement = {
+      id: "el-quote-span",
+      type: "text",
+      rect: { x: 100, y: 100, width: 800, height: 300, rotation: 0, zIndex: 1 },
+      style: {
+        fontSize: 30,
+        spans: [{ start: 9, end: 14, color: "#FF0000" }],
+      },
+      content: "> quoted alpha beta",
+      metadata: { maxCharsPerLine: 60 },
+    };
+
+    const svg = renderStoryDocumentToSvg({
+      ...doc,
+      elements: [...doc.elements, element],
+    });
+
+    expect(svg).toContain('id="el-quote-span-quote-rule-0"');
+    expect(svg).toContain('fill="#FF0000"');
+    expect(svg).toContain("alpha");
+  });
+
+  it("keeps alignment per line with mixed runs", () => {
+    const doc = fixtureDocument();
+    const make = (align: "left" | "center" | "right" | "justify") => {
+      const element: StoryElement = {
+        id: "el-align-mixed",
+        type: "text",
+        rect: {
+          x: 100,
+          y: 100,
+          width: 800,
+          height: 400,
+          rotation: 0,
+          zIndex: 1,
+        },
+        style: {
+          fontSize: 30,
+          textAlign: align,
+          spans: [{ start: 0, end: 5, color: "#FF0000" }],
+        },
+        content: "alpha beta gamma delta epsilon zeta",
+        metadata: { maxCharsPerLine: 18 },
+      };
+      return renderStoryDocumentToSvg({
+        ...doc,
+        elements: [...doc.elements, element],
+      });
+    };
+
+    expect(make("left")).toContain('<tspan x="100" dy="0"');
+    expect(make("center")).toContain('<tspan x="500" dy="0"');
+    expect(make("right")).toContain('<tspan x="900" dy="0"');
+    const justified = make("justify");
+    expect(justified).toContain('textLength="800" lengthAdjust="spacing"');
+    const lastLine = justified.match(/<tspan x="100" dy="37\.5">/g);
+    expect(lastLine).not.toBeNull();
+  });
+
+  it("produces unchanged output when spans are absent or empty", () => {
+    const doc = fixtureDocument();
+    const base: StoryElement = {
+      id: "el-compat",
+      type: "text",
+      rect: { x: 100, y: 100, width: 800, height: 300, rotation: 0, zIndex: 1 },
+      style: { fontSize: 30 },
+      content: "plain review text",
+    };
+    const withEmpty = {
+      ...base,
+      style: { ...base.style, spans: [] },
+    } as StoryElement;
+
+    expect(
+      renderStoryDocumentToSvg({ ...doc, elements: [...doc.elements, base] }),
+    ).toBe(
+      renderStoryDocumentToSvg({
+        ...doc,
+        elements: [...doc.elements, withEmpty],
+      }),
+    );
+  });
+
+  it("uses the measure hook for highlight widths", () => {
+    const doc = fixtureDocument();
+    const element: StoryElement = {
+      id: "el-measured",
+      type: "text",
+      rect: { x: 100, y: 100, width: 800, height: 300, rotation: 0, zIndex: 1 },
+      style: {
+        fontSize: 30,
+        spans: [{ start: 0, end: 5, highlight: "#F5D547" }],
+      },
+      content: "alpha beta",
+      metadata: { maxCharsPerLine: 60 },
+    };
+
+    const svg = renderStoryDocumentToSvg(
+      { ...doc, elements: [...doc.elements, element] },
+      { measureText: ({ text }) => text.length * 10 },
+    );
+
+    expect(svg).toContain('rx="4" fill="#F5D547"');
+    expect(svg).toContain('width="50"');
+  });
+
   it("renders text color, underline and per-line highlight", () => {
     const doc = fixtureDocument();
     const element: StoryElement = {

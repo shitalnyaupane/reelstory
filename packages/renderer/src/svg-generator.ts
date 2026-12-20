@@ -1,6 +1,10 @@
 import { reviewFontForFamily } from "@reelstory/ui-tokens";
 import {
-  parseReviewBlocks,
+  effectiveReviewStyle,
+  parseReviewBlocksWithStarts,
+  spanStyleAt,
+  type ReviewSpan,
+  type ReviewStyle,
   type StoryDocument,
   type StoryElement,
 } from "@reelstory/validation";
@@ -14,12 +18,22 @@ export interface StoryCrop {
   height: number;
 }
 
+export interface TextMeasureInput {
+  text: string;
+  fontFamily: string;
+  fontSize: number;
+  fontWeight: string;
+  fontStyle: string;
+  letterSpacing: string;
+}
+
 export interface SvgRenderOptions {
   showSafeZones?: boolean;
   fontFaceCss?: string;
   renderMode?: StoryRenderMode;
   crop?: StoryCrop;
   transparentBackground?: boolean;
+  measureText?: (input: TextMeasureInput) => number;
 }
 
 function escapeXml(unsafe: string): string {
@@ -94,10 +108,20 @@ interface InlineRun {
   text: string;
   bold: boolean;
   italic: boolean;
+  sourceStart: number;
+}
+
+interface StyledSegment {
+  text: string;
+  bold: boolean;
+  italic: boolean;
+  color?: string;
+  highlight?: string;
+  underline?: boolean;
 }
 
 interface LaidOutLine {
-  runs: InlineRun[];
+  runs: StyledSegment[];
   prefix?: string;
   quote?: boolean;
   blank?: boolean;
@@ -118,32 +142,43 @@ interface StyledWord {
   text: string;
   bold: boolean;
   italic: boolean;
+  sourceStart: number;
 }
 
-function parseInlineRuns(text: string): InlineRun[] {
+function parseInlineRuns(text: string, sourceStart = 0): InlineRun[] {
   const runs: InlineRun[] = [];
   const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|(?<!\w)_[^_]+_(?!\w))/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
-  const push = (chunk: string, bold: boolean, italic: boolean) => {
-    if (chunk) runs.push({ text: chunk, bold, italic });
+  const push = (
+    chunk: string,
+    bold: boolean,
+    italic: boolean,
+    start: number,
+  ) => {
+    if (chunk) runs.push({ text: chunk, bold, italic, sourceStart: start });
   };
 
   while ((match = pattern.exec(text)) !== null) {
-    push(text.slice(lastIndex, match.index), false, false);
+    push(
+      text.slice(lastIndex, match.index),
+      false,
+      false,
+      sourceStart + lastIndex,
+    );
     const token = match[0]!;
     if (token.startsWith("**")) {
-      push(token.slice(2, -2), true, false);
+      push(token.slice(2, -2), true, false, sourceStart + match.index + 2);
     } else if (token.startsWith("_")) {
-      push(token.slice(1, -1), false, true);
+      push(token.slice(1, -1), false, true, sourceStart + match.index + 1);
     } else {
-      push(token.slice(1, -1), false, true);
+      push(token.slice(1, -1), false, true, sourceStart + match.index + 1);
     }
     lastIndex = match.index + token.length;
   }
 
-  push(text.slice(lastIndex), false, false);
+  push(text.slice(lastIndex), false, false, sourceStart + lastIndex);
   return runs;
 }
 
@@ -151,14 +186,21 @@ function wrapRuns(runs: InlineRun[], maxChars: number): InlineRun[][] {
   const words: StyledWord[] = [];
 
   for (const run of runs) {
+    let offset = 0;
     for (const token of run.text.split(/(\s+)/)) {
       if (!token) continue;
       if (/^\s+$/.test(token)) {
         const last = words[words.length - 1];
         if (last) last.text += " ";
       } else {
-        words.push({ text: token, bold: run.bold, italic: run.italic });
+        words.push({
+          text: token,
+          bold: run.bold,
+          italic: run.italic,
+          sourceStart: run.sourceStart + offset,
+        });
       }
+      offset += token.length;
     }
   }
 
@@ -198,27 +240,93 @@ function wrapRuns(runs: InlineRun[], maxChars: number): InlineRun[][] {
   });
 }
 
+function styleWords(
+  words: StyledWord[],
+  spans: ReviewSpan[],
+  base: ReviewStyle | undefined,
+): StyledSegment[] {
+  const segments: StyledSegment[] = [];
+
+  const push = (segment: StyledSegment) => {
+    if (!segment.text) return;
+    const previous = segments[segments.length - 1];
+    if (
+      previous &&
+      previous.bold === segment.bold &&
+      previous.italic === segment.italic &&
+      previous.color === segment.color &&
+      previous.highlight === segment.highlight &&
+      previous.underline === segment.underline
+    ) {
+      previous.text += segment.text;
+    } else {
+      segments.push(segment);
+    }
+  };
+
+  for (const word of words) {
+    const start = word.sourceStart;
+    const end = start + word.text.length;
+    const boundaries = new Set<number>([start, end]);
+
+    for (const span of spans) {
+      if (span.end <= start || span.start >= end) continue;
+      boundaries.add(Math.max(start, span.start));
+      boundaries.add(Math.min(end, span.end));
+    }
+
+    const points = [...boundaries].sort((a, b) => a - b);
+
+    for (let index = 0; index < points.length - 1; index += 1) {
+      const from = points[index]!;
+      const to = points[index + 1]!;
+      if (to <= from) continue;
+      const effective = effectiveReviewStyle(
+        base,
+        spanStyleAt(spans, (from + to) / 2),
+      );
+      push({
+        text: word.text.slice(from - start, to - start),
+        bold: word.bold,
+        italic: word.italic,
+        color: effective.color,
+        highlight: effective.highlight,
+        underline: effective.underline,
+      });
+    }
+  }
+
+  return segments;
+}
+
 function layoutParagraph(
   paragraph: string,
   maxChars: number,
   quote: boolean,
+  sourceStart: number,
+  spans: ReviewSpan[],
+  base: ReviewStyle | undefined,
 ): LaidOutLine[] {
   const trimmed = paragraph.trimEnd();
   if (!trimmed.trim()) {
     return [{ runs: [], blank: true }];
   }
 
+  const leading = paragraph.length - paragraph.trimStart().length;
   let body = trimmed.trimStart();
+  let bodyStart = sourceStart + leading;
   let bullet = false;
 
   if (/^[-•]\s+/.test(body)) {
     bullet = true;
-    body = body.replace(/^[-•]\s+/, "");
+    const consumed = body.match(/^[-•]\s+/)![0].length;
+    body = body.slice(consumed);
+    bodyStart += consumed;
   }
 
   const prefix = bullet ? "•  " : "";
   const wrapped = wrapRuns(
-    parseInlineRuns(body),
+    parseInlineRuns(body, bodyStart),
     Math.max(8, maxChars - prefix.length),
   );
 
@@ -226,8 +334,8 @@ function layoutParagraph(
     return [{ runs: [], blank: true }];
   }
 
-  return wrapped.map((runs, index) => ({
-    runs,
+  return wrapped.map((words, index) => ({
+    runs: styleWords(words, spans, base),
     prefix: index === 0 ? prefix : bullet ? "   " : "",
     quote,
     lastOfParagraph: index === wrapped.length - 1,
@@ -237,9 +345,11 @@ function layoutParagraph(
 function layoutText(
   content: string,
   maxChars: number,
-  maxLines?: number,
+  maxLines: number | undefined,
+  spans: ReviewSpan[],
+  base: ReviewStyle | undefined,
 ): LaidOutText {
-  const blocks = parseReviewBlocks(content);
+  const blocks = parseReviewBlocksWithStarts(content);
   const lines: LaidOutLine[] = [];
   const quoteRanges: QuoteRange[] = [];
 
@@ -250,9 +360,18 @@ function layoutText(
     const blockStart = lines.length;
     const blockChars = quote ? Math.max(8, maxChars - 3) : maxChars;
 
-    for (const line of block.lines) {
-      lines.push(...layoutParagraph(line, blockChars, quote));
-    }
+    block.lines.forEach((line, lineIndex) => {
+      lines.push(
+        ...layoutParagraph(
+          line,
+          blockChars,
+          quote,
+          block.lineStarts?.[lineIndex] ?? 0,
+          spans,
+          base,
+        ),
+      );
+    });
 
     if (quote && lines.length > blockStart) {
       quoteRanges.push({ start: blockStart, end: lines.length - 1 });
@@ -383,10 +502,19 @@ function renderAvatar(element: StoryElement): string {
   `;
 }
 
-function renderText(element: StoryElement): string {
+function renderText(
+  element: StoryElement,
+  options: SvgRenderOptions = {},
+): string {
   const { x, y, width, height } = element.rect;
   const style = element.style;
   const fill = style.fill || "#F2EFE8";
+  const spans = style.spans ?? [];
+  const base: ReviewStyle = {
+    ...(style.fill ? { color: style.fill } : {}),
+    ...(style.highlightColor ? { highlight: style.highlightColor } : {}),
+    ...(style.textDecoration === "underline" ? { underline: true } : {}),
+  };
   const authoredFontSize = style.fontSize || 32;
   const fontWeight = style.fontWeight || "normal";
   const fontStyle = style.fontStyle || "normal";
@@ -416,7 +544,7 @@ function renderText(element: StoryElement): string {
 
   let fontSize = authoredFontSize;
   let lineHeight = lineHeightFor(fontSize);
-  let layout = layoutText(content, charsFor(fontSize), maxLines);
+  let layout = layoutText(content, charsFor(fontSize), maxLines, spans, base);
 
   if (autoFit) {
     const fits = () =>
@@ -427,7 +555,7 @@ function renderText(element: StoryElement): string {
     while (!fits() && fontSize > floor) {
       fontSize = Math.max(floor, fontSize - 2);
       lineHeight = lineHeightFor(fontSize);
-      layout = layoutText(content, charsFor(fontSize), maxLines);
+      layout = layoutText(content, charsFor(fontSize), maxLines, spans, base);
     }
 
     if (!fits()) {
@@ -435,7 +563,13 @@ function renderText(element: StoryElement): string {
         1,
         Math.floor((height - fontSize) / lineHeight) + 1,
       );
-      layout = layoutText(content, charsFor(fontSize), availableLines);
+      layout = layoutText(
+        content,
+        charsFor(fontSize),
+        availableLines,
+        spans,
+        base,
+      );
     }
   }
 
@@ -465,29 +599,75 @@ function renderText(element: StoryElement): string {
     rules += `<rect id="${element.id}-quote-rule-${index}" x="${x + 2}" y="${top}" width="${ruleWidth}" height="${ruleHeight}" fill="${fill}" opacity="0.35" />`;
   });
 
-  const highlight = style.highlightColor;
-  let highlights = "";
-  if (highlight) {
-    layout.lines.forEach((line, index) => {
-      if (line.blank) return;
-      const indent = line.quote === true ? quoteIndent : 0;
-      const text = `${line.prefix ?? ""}${line.runs.map((run) => run.text).join("")}`;
-      const natural = text.length * fontSize * charWidthFactor;
-      const target =
-        isJustify && !line.lastOfParagraph ? width - indent : natural;
-      const lineWidth = Math.min(Math.max(0, width - indent), target);
-      if (lineWidth <= 0) return;
-      const baseline = y + fontSize + index * lineHeight;
-      highlights += `<rect x="${Math.round(lineX(line.quote === true))}" y="${Math.round(
-        baseline - fontSize * 0.92,
-      )}" width="${Math.round(lineWidth)}" height="${Math.round(
-        fontSize * 1.15,
-      )}" rx="4" fill="${escapeXml(highlight)}" />`;
-    });
-  }
+  const measureRun = (
+    text: string,
+    run?: { bold?: boolean; italic?: boolean },
+  ) => {
+    if (options.measureText) {
+      return options.measureText({
+        text,
+        fontFamily,
+        fontSize,
+        fontWeight: run?.bold ? "700" : fontWeight,
+        fontStyle: run?.italic ? "italic" : fontStyle,
+        letterSpacing,
+      });
+    }
+    return text.length * fontSize * charWidthFactor;
+  };
 
-  const decoration =
-    style.textDecoration === "underline" ? ' text-decoration="underline"' : "";
+  const runsForLine = (line: LaidOutLine): StyledSegment[] => {
+    const runs: StyledSegment[] = [];
+    if (line.prefix) {
+      runs.push({
+        text: line.prefix,
+        bold: false,
+        italic: line.quote === true,
+        color: base.color,
+        highlight: base.highlight,
+        underline: base.underline,
+      });
+    }
+    for (const run of line.runs) {
+      runs.push({ ...run, italic: run.italic || line.quote === true });
+    }
+    return runs;
+  };
+
+  let highlights = "";
+  layout.lines.forEach((line, index) => {
+    if (line.blank) return;
+    const indent = line.quote === true ? quoteIndent : 0;
+    const available = width - indent;
+    const startX = lineX(line.quote === true);
+    const runs = runsForLine(line);
+    const widths = runs.map((run) => measureRun(run.text, run));
+    const natural = widths.reduce((sum, value) => sum + value, 0);
+    const justified = isJustify && !line.lastOfParagraph;
+    const ratio = justified && natural > 0 ? available / natural : 1;
+    const bandHeight = Math.round(fontSize * 1.15);
+    const baseline = y + fontSize + index * lineHeight;
+    const totalWidth = natural * ratio;
+    const lineLeft =
+      align === "center"
+        ? startX - totalWidth / 2
+        : align === "right"
+          ? startX - totalWidth
+          : startX;
+
+    let cursor = 0;
+    runs.forEach((run, runIndex) => {
+      const runWidth = widths[runIndex]! * ratio;
+      if (run.highlight && runWidth > 0) {
+        highlights += `<rect x="${Math.round(lineLeft + cursor)}" y="${Math.round(
+          baseline - fontSize * 0.92,
+        )}" width="${Math.round(runWidth)}" height="${bandHeight}" rx="4" fill="${escapeXml(
+          run.highlight,
+        )}" />`;
+      }
+      cursor += runWidth;
+    });
+  });
 
   let svg = `${rules}${highlights}
     <text
@@ -501,33 +681,39 @@ function renderText(element: StoryElement): string {
       font-size="${fontSize}"
       font-weight="${fontWeight}"
       font-style="${fontStyle}"
-      letter-spacing="${letterSpacing}"${decoration}
+      letter-spacing="${letterSpacing}"
     >
   `;
 
   layout.lines.forEach((line, idx) => {
-    const runs: InlineRun[] = [];
-    if (line.prefix) {
-      runs.push({
-        text: line.prefix,
-        bold: false,
-        italic: line.quote === true,
-      });
-    }
-    for (const run of line.runs) {
-      runs.push({ ...run, italic: run.italic || line.quote === true });
+    if (line.blank) {
+      svg += `<tspan x="${lineX(false)}" dy="${
+        idx === 0 ? 0 : lineHeight
+      }" xml:space="preserve"> </tspan>`;
+      return;
     }
 
+    const runs = runsForLine(line);
+    const plainRun = runs.length === 1 ? runs[0]! : null;
     const plain =
-      runs.length === 1 && !runs[0]!.bold && !runs[0]!.italic
-        ? runs[0]!.text
+      plainRun &&
+      !plainRun.bold &&
+      !plainRun.italic &&
+      !plainRun.color &&
+      !plainRun.underline
+        ? plainRun.text
         : null;
     const tspans = runs
       .map((run) => {
         const attrs = `${run.bold ? ' font-weight="700"' : ""}${
           run.italic ? ' font-style="italic"' : ""
+        }${run.color ? ` fill="${escapeXml(run.color)}"` : ""}${
+          run.underline ? ' text-decoration="underline"' : ""
         }`;
-        return `<tspan${attrs}>${escapeXml(run.text)}</tspan>`;
+        const preserve = /^\s|\s$/.test(run.text)
+          ? ' xml:space="preserve"'
+          : "";
+        return `<tspan${attrs}${preserve}>${escapeXml(run.text)}</tspan>`;
       })
       .join("");
 
@@ -690,7 +876,7 @@ export function renderStoryDocumentToSvg(
 
       case "text":
       case "date_badge": {
-        elementsSvg += renderText(el);
+        elementsSvg += renderText(el, options);
         break;
       }
     }
