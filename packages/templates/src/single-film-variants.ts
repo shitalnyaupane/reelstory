@@ -11,7 +11,7 @@ import {
 } from "@reelstory/ui-tokens";
 import { backdropElement, buildCinematicDocument } from "./cinematic-templates";
 import { computePosterGlowPalette } from "./poster-glow";
-import { reviewFontFamily, reviewTextAlign } from "./review-format";
+import { reviewFontFamily, reviewTextStyle } from "./review-format";
 
 export type SingleFilmLayout =
   "spotlight" | "cinematic" | "review" | "minimal" | CinematicLayoutId;
@@ -239,14 +239,13 @@ export function buildSingleFilmDocument(
           zIndex: 3,
         },
         style: {
-          fill: text,
+          ...reviewTextStyle(activity, { align: "center", fill: text }),
           fontFamily: reviewFontFamily(
             activity,
             '"Cormorant Garamond", Georgia, serif',
           ),
-            fontSize: 38,
+          fontSize: 38,
           lineHeight: 1.45,
-          textAlign: reviewTextAlign(activity, "center"),
         },
         content: reviewText,
       });
@@ -481,15 +480,14 @@ export function buildSingleFilmDocument(
           zIndex: 3,
         },
         style: {
-          fill: text,
+          ...reviewTextStyle(activity, { align: "center", fill: text }),
           opacity: 0.85,
           fontFamily: reviewFontFamily(
             activity,
             '"Inter", system-ui, sans-serif',
           ),
-            fontSize: 28,
+          fontSize: 28,
           lineHeight: 1.5,
-          textAlign: reviewTextAlign(activity, "center"),
         },
         content: reviewText,
       });

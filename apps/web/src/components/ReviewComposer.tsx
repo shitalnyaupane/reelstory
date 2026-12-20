@@ -7,9 +7,11 @@ import {
   AlignLeft,
   AlignRight,
   Bold,
+  Highlighter,
   Italic,
   List,
   Quote,
+  Underline,
 } from 'lucide-react';
 import { FontPicker } from '@/components/FontPicker';
 import {
@@ -95,6 +97,12 @@ export function ReviewComposer({
   const words = value.trim() ? value.trim().split(/\s+/).length : 0;
   const characters = value.length;
 
+  const clearHighlight = () => {
+    const next = { ...style };
+    delete next.highlight;
+    onStyleChange(next);
+  };
+
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-1 rounded-sm border border-line bg-elev/40 p-1">
@@ -159,6 +167,82 @@ export function ReviewComposer({
           </button>
         ))}
         <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
+        <button
+          type="button"
+          aria-label="Underline"
+          aria-pressed={style.underline === true}
+          title="Underline"
+          onClick={() =>
+            onStyleChange({ ...style, underline: !style.underline })
+          }
+          className={`flex h-9 w-9 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+            style.underline
+              ? 'bg-accent-soft text-accent'
+              : 'text-muted hover:bg-elev hover:text-text'
+          }`}
+        >
+          <Underline className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <label
+          title="Text color"
+          className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text"
+        >
+          <span
+            aria-hidden="true"
+            className="font-display text-base leading-none"
+            style={{ color: style.color }}
+          >
+            A
+          </span>
+          <span
+            aria-hidden="true"
+            className="absolute bottom-1.5 h-0.5 w-4 rounded-full"
+            style={{ backgroundColor: style.color ?? 'currentColor' }}
+          />
+          <input
+            type="color"
+            aria-label="Text color"
+            value={style.color ?? '#F2EFE8'}
+            onChange={(event) =>
+              onStyleChange({ ...style, color: event.target.value })
+            }
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          />
+        </label>
+        <label
+          title="Highlight color"
+          className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text"
+        >
+          <Highlighter className="h-4 w-4" aria-hidden="true" />
+          {style.highlight && (
+            <span
+              aria-hidden="true"
+              className="absolute bottom-1.5 h-1 w-4 rounded-full"
+              style={{ backgroundColor: style.highlight }}
+            />
+          )}
+          <input
+            type="color"
+            aria-label="Highlight color"
+            value={style.highlight ?? '#F5D547'}
+            onChange={(event) =>
+              onStyleChange({ ...style, highlight: event.target.value })
+            }
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          />
+        </label>
+        {style.highlight && (
+          <button
+            type="button"
+            aria-label="Remove highlight"
+            title="Remove highlight"
+            onClick={clearHighlight}
+            className="flex h-9 w-6 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            ×
+          </button>
+        )}
+        <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
         <FontPicker
           value={style.font}
           onChange={(font) =>
@@ -193,7 +277,12 @@ export function ReviewComposer({
           })
         }
         placeholder="What stayed with you? Paragraphs, quotes, bullets and **bold** or *italic* are all welcome."
-        style={{ textAlign: style.align ?? 'left' }}
+        style={{
+          textAlign: style.align ?? 'left',
+          color: style.color,
+          backgroundColor: style.highlight,
+          textDecorationLine: style.underline ? 'underline' : undefined,
+        }}
         className="min-h-40 resize-y rounded-sm border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-text placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       />
 

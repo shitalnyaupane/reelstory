@@ -5,7 +5,7 @@ import type {
   StoryElement,
 } from "@reelstory/validation";
 import { computePosterGlowPalette } from "./poster-glow";
-import { reviewFontFamily, reviewTextAlign } from "./review-format";
+import { reviewFontFamily, reviewTextStyle } from "./review-format";
 
 export interface BuildStoryOptions {
   customTitle?: string;
@@ -189,12 +189,14 @@ export function buildStoryDocument(
         zIndex: 3,
       },
       style: {
-        fill: text,
+        ...reviewTextStyle(activity, { align: "center", fill: text }),
         opacity: 0.85,
-        fontFamily: reviewFontFamily(activity, '"Inter", system-ui, sans-serif'),
+        fontFamily: reviewFontFamily(
+          activity,
+          '"Inter", system-ui, sans-serif',
+        ),
         fontSize: 28,
         lineHeight: 1.5,
-        textAlign: reviewTextAlign(activity, "center"),
       },
       content: reviewText,
     });

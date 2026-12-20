@@ -27,11 +27,34 @@ export function reviewStyleForFilm(film: FilmWithActivity): ReviewStyle {
   return film.activity.reviewStyle ?? {};
 }
 
+export function hasReviewStyle(style: ReviewStyle | undefined): boolean {
+  if (!style) return false;
+  return Boolean(
+    style.align ||
+    style.font ||
+    style.color ||
+    style.highlight ||
+    style.underline,
+  );
+}
+
+export function reviewStylesEqual(
+  a: ReviewStyle | undefined,
+  b: ReviewStyle | undefined,
+): boolean {
+  return (
+    (a?.align ?? null) === (b?.align ?? null) &&
+    (a?.font ?? null) === (b?.font ?? null) &&
+    (a?.color ?? null) === (b?.color ?? null) &&
+    (a?.highlight ?? null) === (b?.highlight ?? null) &&
+    Boolean(a?.underline) === Boolean(b?.underline)
+  );
+}
+
 export function isStudioReviewDirty(state: StudioReviewState): boolean {
   return (
     state.draft !== state.preview ||
-    state.draftStyle.align !== state.previewStyle.align ||
-    state.draftStyle.font !== state.previewStyle.font
+    !reviewStylesEqual(state.draftStyle, state.previewStyle)
   );
 }
 
@@ -41,8 +64,7 @@ export function previewMatchesFilm(
 ): boolean {
   return (
     state.preview === reviewForFilm(film) &&
-    state.previewStyle.align === film.activity.reviewStyle?.align &&
-    state.previewStyle.font === film.activity.reviewStyle?.font
+    reviewStylesEqual(state.previewStyle, film.activity.reviewStyle)
   );
 }
 
@@ -53,7 +75,7 @@ export function applyReview(
 ): FilmWithActivity {
   const activity: FilmActivity = { ...film.activity, reviewText: review };
 
-  if (style.align || style.font) {
+  if (hasReviewStyle(style)) {
     activity.reviewStyle = { ...style };
   } else {
     delete activity.reviewStyle;
@@ -155,7 +177,7 @@ export function saveReviewForMovie(
     reviewText: film.activity.reviewText ?? "",
   };
 
-  if (film.activity.reviewStyle?.align || film.activity.reviewStyle?.font) {
+  if (hasReviewStyle(film.activity.reviewStyle)) {
     nextActivity.reviewStyle = { ...film.activity.reviewStyle };
   } else {
     delete nextActivity.reviewStyle;

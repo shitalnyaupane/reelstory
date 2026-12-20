@@ -465,7 +465,31 @@ function renderText(element: StoryElement): string {
     rules += `<rect id="${element.id}-quote-rule-${index}" x="${x + 2}" y="${top}" width="${ruleWidth}" height="${ruleHeight}" fill="${fill}" opacity="0.35" />`;
   });
 
-  let svg = `${rules}
+  const highlight = style.highlightColor;
+  let highlights = "";
+  if (highlight) {
+    layout.lines.forEach((line, index) => {
+      if (line.blank) return;
+      const indent = line.quote === true ? quoteIndent : 0;
+      const text = `${line.prefix ?? ""}${line.runs.map((run) => run.text).join("")}`;
+      const natural = text.length * fontSize * charWidthFactor;
+      const target =
+        isJustify && !line.lastOfParagraph ? width - indent : natural;
+      const lineWidth = Math.min(Math.max(0, width - indent), target);
+      if (lineWidth <= 0) return;
+      const baseline = y + fontSize + index * lineHeight;
+      highlights += `<rect x="${Math.round(lineX(line.quote === true))}" y="${Math.round(
+        baseline - fontSize * 0.92,
+      )}" width="${Math.round(lineWidth)}" height="${Math.round(
+        fontSize * 1.15,
+      )}" rx="4" fill="${escapeXml(highlight)}" />`;
+    });
+  }
+
+  const decoration =
+    style.textDecoration === "underline" ? ' text-decoration="underline"' : "";
+
+  let svg = `${rules}${highlights}
     <text
       id="${element.id}"
       x="${lineX(layout.lines[0]?.quote === true)}"
@@ -477,7 +501,7 @@ function renderText(element: StoryElement): string {
       font-size="${fontSize}"
       font-weight="${fontWeight}"
       font-style="${fontStyle}"
-      letter-spacing="${letterSpacing}"
+      letter-spacing="${letterSpacing}"${decoration}
     >
   `;
 

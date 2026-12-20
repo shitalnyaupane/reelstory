@@ -145,6 +145,9 @@ export type ReviewFont = z.infer<typeof ReviewFontSchema>;
 export const ReviewStyleSchema = z.object({
   align: ReviewAlignSchema.optional(),
   font: ReviewFontSchema.optional(),
+  color: z.string().optional(),
+  highlight: z.string().optional(),
+  underline: z.boolean().optional(),
 });
 
 export type ReviewStyle = z.infer<typeof ReviewStyleSchema>;
@@ -289,6 +292,8 @@ export const ElementStyleSchema = z.object({
   fontWeight: z.string().optional(),
   fontStyle: z.enum(["normal", "italic"]).optional(),
   textAlign: z.enum(["left", "center", "right", "justify"]).optional(),
+  textDecoration: z.enum(["underline"]).optional(),
+  highlightColor: z.string().optional(),
   letterSpacing: z.string().optional(),
   lineHeight: z.number().optional(),
   borderRadius: z.number().nonnegative().optional(),

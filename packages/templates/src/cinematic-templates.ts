@@ -12,7 +12,7 @@ import {
   type CinematicLayoutId,
 } from "@reelstory/ui-tokens";
 import { computePosterGlowPalette } from "./poster-glow";
-import { reviewFontFamily, reviewTextAlign } from "./review-format";
+import { reviewFontFamily, reviewTextStyle } from "./review-format";
 
 export type StoryPaletteId = "noir" | "film-stock" | "midnight" | "poster-glow";
 
@@ -554,11 +554,10 @@ function buildSideReviewLayout(
       "el-review",
       { x: 120, y: 1255, width: 840, height: 280, rotation: 0, zIndex: 3 },
       {
-        fill: palette.ink,
+        ...reviewTextStyle(activity, { align: "left", fill: palette.ink }),
         fontFamily: reviewFontFamily(activity, displayFont),
         fontSize: 34,
         lineHeight: 1.42,
-        textAlign: reviewTextAlign(activity, "left"),
       },
       reviewText,
       { lineHeightRatio: 1.42, autoFit: true },
@@ -668,11 +667,10 @@ function buildHalfAndHalfLayout(
       "el-review",
       { x: 100, y: 1250, width: 880, height: 285, rotation: 0, zIndex: 3 },
       {
-        fill: palette.ink,
+        ...reviewTextStyle(activity, { align: "left", fill: palette.ink }),
         fontFamily: reviewFontFamily(activity, displayFont),
         fontSize: 36,
         lineHeight: 1.42,
-        textAlign: reviewTextAlign(activity, "left"),
       },
       reviewText,
       { lineHeightRatio: 1.42, autoFit: true },
@@ -745,11 +743,10 @@ function buildReviewCardLayout(
       "el-review",
       { x: 150, y: 780, width: 780, height: 390, rotation: 0, zIndex: 4 },
       {
-        fill: palette.ink,
+        ...reviewTextStyle(activity, { align: "center", fill: palette.ink }),
         fontFamily: reviewFontFamily(activity, bodyFont),
         fontSize: 31,
         lineHeight: 1.55,
-        textAlign: reviewTextAlign(activity, "center"),
       },
       reviewText,
       { lineHeightRatio: 1.55, autoFit: true },

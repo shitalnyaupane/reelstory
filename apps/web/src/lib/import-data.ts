@@ -12,6 +12,7 @@ import {
 } from "@reelstory/validation";
 import type { IStorageAdapter } from "@reelstory/storage";
 import type { LetterboxdExportResult } from "@reelstory/profile-import";
+import { hasReviewStyle } from "./story-studio";
 import { TmdbClient } from "@reelstory/movie-providers";
 import {
   countUnmatchedFilms,
@@ -98,7 +99,7 @@ export interface LegacyMigrationPlan {
 function isStudioOwnedActivity(activity: FilmActivity): boolean {
   return (
     activity.studioReview === true ||
-    Boolean(activity.reviewStyle?.align || activity.reviewStyle?.font) ||
+    hasReviewStyle(activity.reviewStyle) ||
     activity.source === "manual" ||
     activity.source === "tmdb"
   );

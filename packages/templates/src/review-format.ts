@@ -1,4 +1,8 @@
-import type { FilmActivity } from "@reelstory/validation";
+import type {
+  ElementStyle,
+  FilmActivity,
+  ReviewAlign,
+} from "@reelstory/validation";
 import { reviewFontById } from "@reelstory/ui-tokens";
 
 const reviewFonts = {
@@ -27,7 +31,25 @@ export function reviewFontFamily(
 
 export function reviewTextAlign(
   activity: FilmActivity,
-  fallback: "left" | "center" | "right" | "justify",
-): "left" | "center" | "right" | "justify" {
+  fallback: ReviewAlign,
+): ReviewAlign {
   return activity.reviewStyle?.align ?? fallback;
+}
+
+export function reviewTextStyle(
+  activity: FilmActivity,
+  fallback: { align?: ReviewAlign; fill: string },
+): Pick<
+  ElementStyle,
+  "textAlign" | "fill" | "textDecoration" | "highlightColor"
+> {
+  const style = activity.reviewStyle ?? {};
+  const align = style.align ?? fallback.align;
+
+  return {
+    ...(align ? { textAlign: align } : {}),
+    fill: style.color ?? fallback.fill,
+    ...(style.underline ? { textDecoration: "underline" as const } : {}),
+    ...(style.highlight ? { highlightColor: style.highlight } : {}),
+  };
 }

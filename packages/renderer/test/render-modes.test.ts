@@ -271,6 +271,32 @@ describe("story render modes", () => {
     }
   });
 
+  it("renders text color, underline and per-line highlight", () => {
+    const doc = fixtureDocument();
+    const element: StoryElement = {
+      id: "el-decorated",
+      type: "text",
+      rect: { x: 100, y: 100, width: 800, height: 400, rotation: 0, zIndex: 1 },
+      style: {
+        fontSize: 30,
+        fill: "#22CC88",
+        textDecoration: "underline",
+        highlightColor: "#F5D547",
+      },
+      content: "highlighted and underlined text that wraps onto a second line",
+      metadata: { maxCharsPerLine: 24 },
+    };
+
+    const svg = renderStoryDocumentToSvg({
+      ...doc,
+      elements: [...doc.elements, element],
+    });
+
+    expect(svg).toContain('text-decoration="underline"');
+    expect(svg).toContain('fill="#22CC88"');
+    expect(svg.match(/rx="4" fill="#F5D547"/g)?.length).toBeGreaterThan(1);
+  });
+
   it("stretches justified lines except the last line of a paragraph", () => {
     const doc = fixtureDocument();
     const element: StoryElement = {
