@@ -193,6 +193,7 @@ export function ReviewComposer({
           })
         }
         placeholder="What stayed with you? Paragraphs, quotes, bullets and **bold** or *italic* are all welcome."
+        style={{ textAlign: style.align ?? 'left' }}
         className="min-h-40 resize-y rounded-sm border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-text placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       />
 
