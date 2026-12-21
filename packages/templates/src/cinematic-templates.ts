@@ -552,7 +552,7 @@ function buildSideReviewLayout(
     ),
     textElement(
       "el-review",
-      { x: 120, y: 1255, width: 840, height: 280, rotation: 0, zIndex: 3 },
+      { x: 120, y: 1255, width: 840, height: 250, rotation: 0, zIndex: 3 },
       {
         ...reviewTextStyle(activity, { align: "left", fill: palette.ink }),
         fontFamily: reviewFontFamily(activity, displayFont),
@@ -665,7 +665,7 @@ function buildHalfAndHalfLayout(
     ),
     textElement(
       "el-review",
-      { x: 100, y: 1250, width: 880, height: 285, rotation: 0, zIndex: 3 },
+      { x: 100, y: 1250, width: 880, height: 250, rotation: 0, zIndex: 3 },
       {
         ...reviewTextStyle(activity, { align: "left", fill: palette.ink }),
         fontFamily: reviewFontFamily(activity, displayFont),
