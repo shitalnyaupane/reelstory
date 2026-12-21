@@ -1,17 +1,26 @@
 import { NextResponse } from "next/server";
 import { verifiedLetterboxdAvatarUrl } from "@reelstory/validation";
+import {
+  apiErrorResponse,
+  CACHE_POLICIES,
+  guardRateLimit,
+} from "@/lib/server/api-response";
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const AVATAR_TIMEOUT_MS = 8000;
 
 export async function GET(request: Request) {
+  const limited = guardRateLimit(request);
+  if (limited) return limited;
+
   const requested = new URL(request.url).searchParams.get("url");
   const avatarUrl = verifiedLetterboxdAvatarUrl(requested);
 
   if (!avatarUrl) {
-    return NextResponse.json(
-      { error: "Unsupported Letterboxd avatar URL." },
-      { status: 400 },
+    return apiErrorResponse(
+      "invalid_avatar_url",
+      "Unsupported Letterboxd avatar URL.",
+      400,
     );
   }
 
@@ -26,14 +35,15 @@ export async function GET(request: Request) {
       },
       signal: controller.signal,
       redirect: "error",
-      next: { revalidate: 86400 },
+      next: { revalidate: CACHE_POLICIES.avatar.sMaxAge },
     });
 
     const contentType = response.headers.get("content-type") ?? "";
     if (!response.ok || !contentType.startsWith("image/")) {
-      return NextResponse.json(
-        { error: "Avatar unavailable." },
-        { status: 502 },
+      return apiErrorResponse(
+        "letterboxd_unavailable",
+        "Avatar unavailable.",
+        502,
       );
     }
 
@@ -41,18 +51,12 @@ export async function GET(request: Request) {
       response.headers.get("content-length") ?? "0",
     );
     if (declaredLength > MAX_AVATAR_BYTES) {
-      return NextResponse.json(
-        { error: "Avatar is too large." },
-        { status: 413 },
-      );
+      return apiErrorResponse("avatar_too_large", "Avatar is too large.", 413);
     }
 
     const body = await response.arrayBuffer();
     if (body.byteLength > MAX_AVATAR_BYTES) {
-      return NextResponse.json(
-        { error: "Avatar is too large." },
-        { status: 413 },
-      );
+      return apiErrorResponse("avatar_too_large", "Avatar is too large.", 413);
     }
 
     return new NextResponse(body, {
@@ -60,12 +64,15 @@ export async function GET(request: Request) {
       headers: {
         "Content-Type": contentType,
         "X-Content-Type-Options": "nosniff",
-        "Cache-Control":
-          "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
+        "Cache-Control": `public, max-age=${CACHE_POLICIES.avatar.sMaxAge}, s-maxage=${CACHE_POLICIES.avatar.sMaxAge}, stale-while-revalidate=${CACHE_POLICIES.avatar.staleWhileRevalidate}`,
       },
     });
   } catch {
-    return NextResponse.json({ error: "Avatar unavailable." }, { status: 502 });
+    return apiErrorResponse(
+      "letterboxd_unavailable",
+      "Avatar unavailable.",
+      502,
+    );
   } finally {
     clearTimeout(timeout);
   }

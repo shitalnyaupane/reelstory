@@ -4,16 +4,20 @@ import {
   TmdbMovieSchema,
   TmdbSearchRequestSchema,
   TmdbSearchResponseSchema,
+  TmdbTrendingRequestSchema,
   type TmdbImage,
   type TmdbImagesResponse,
   type TmdbMovie,
   type TmdbSearchRequest,
   type TmdbSearchResponse,
+  type TmdbTrendingRequest,
+  type TmdbTrendingResponse,
 } from "@reelstory/validation";
 import { z } from "zod";
 
 const TMDB_API_BASE = "https://api.themoviedb.org/3";
 const SEARCH_REVALIDATE_SECONDS = 300;
+const TRENDING_REVALIDATE_SECONDS = 21600;
 const DETAILS_REVALIDATE_SECONDS = 86400;
 const IMAGES_REVALIDATE_SECONDS = 86400;
 const MAX_IMAGES_PER_KIND = 40;
@@ -301,6 +305,25 @@ export async function searchTmdbMovies(
   });
 }
 
+export async function getTrendingMovies(
+  input: TmdbTrendingRequest,
+): Promise<TmdbTrendingResponse> {
+  const params = TmdbTrendingRequestSchema.parse(input);
+  const url = `${TMDB_API_BASE}/trending/movie/${params.window}?page=${params.page}`;
+  const raw = await fetchTmdbJson(
+    url,
+    RawSearchResponseSchema,
+    TRENDING_REVALIDATE_SECONDS,
+  );
+
+  return TmdbSearchResponseSchema.parse({
+    page: raw.page,
+    totalPages: raw.total_pages,
+    totalResults: raw.total_results,
+    results: raw.results.map(normalizeSearchMovie),
+  });
+}
+
 export async function getTmdbMovieImages(
   tmdbId: number,
   allLanguages = false,
@@ -333,8 +356,8 @@ export async function getTmdbMovieImages(
   );
 
   const allowed = new Set(
-    [originalLanguage, "en"].filter(
-      (language): language is string => Boolean(language),
+    [originalLanguage, "en"].filter((language): language is string =>
+      Boolean(language),
     ),
   );
   const keep = (image: TmdbImage) =>

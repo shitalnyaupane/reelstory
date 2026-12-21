@@ -13,13 +13,23 @@ import {
   buildTopFourStoryDocument,
   type SingleFilmLayout,
 } from '@reelstory/templates';
-import { downloadStoryExport } from '@/lib/export-story';
 import {
   exportModesFor,
   exportPanelReducer,
 } from '@/lib/studio-export';
-import { StoryExportPanel } from '@/components/StoryExportPanel';
+import dynamic from 'next/dynamic';
 import { StoryCanvas } from '@/components/StoryCanvas';
+
+const StoryExportPanel = dynamic(
+  () =>
+    import('@/components/StoryExportPanel').then((mod) => mod.StoryExportPanel),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-24 w-full animate-pulse rounded-sm bg-surface" />
+    ),
+  }
+);
 import { ArtworkControls } from '@/components/ArtworkControls';
 import { Download, Loader2, Check, ChevronDown } from 'lucide-react';
 
@@ -108,6 +118,7 @@ export function StoryCardPreview({
     setExportError(null);
 
     try {
+      const { downloadStoryExport } = await import('@/lib/export-story');
       const result = await downloadStoryExport(storyDoc, { mode: 'complete' });
       setDownloadSuccess(true);
       setExportMessage(`Downloaded ${result.width} × ${result.height}px.`);

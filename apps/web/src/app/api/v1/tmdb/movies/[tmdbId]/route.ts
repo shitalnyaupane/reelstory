@@ -1,15 +1,22 @@
-import { NextResponse } from "next/server";
 import {
   getTmdbMovieDetails,
   TmdbGatewayFailure,
 } from "@/lib/server/tmdb-gateway";
 import { tmdbFailureResponse } from "@/lib/server/tmdb-failure-response";
+import {
+  apiJson,
+  CACHE_POLICIES,
+  guardRateLimit,
+} from "@/lib/server/api-response";
 
 interface RouteContext {
   params: Promise<{ tmdbId: string }>;
 }
 
-export async function GET(_request: Request, { params }: RouteContext) {
+export async function GET(request: Request, { params }: RouteContext) {
+  const limited = guardRateLimit(request);
+  if (limited) return limited;
+
   try {
     const { tmdbId } = await params;
     if (!/^[1-9]\d{0,11}$/.test(tmdbId)) {
@@ -19,7 +26,10 @@ export async function GET(_request: Request, { params }: RouteContext) {
         "Movie ID must be a positive integer.",
       );
     }
-    return NextResponse.json(await getTmdbMovieDetails(Number(tmdbId)));
+    return apiJson(
+      await getTmdbMovieDetails(Number(tmdbId)),
+      CACHE_POLICIES.movieDetails,
+    );
   } catch (error) {
     return tmdbFailureResponse(error);
   }

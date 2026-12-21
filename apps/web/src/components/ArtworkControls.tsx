@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useMemo, useRef, useState } from 'react';
 import {
   buildSingleFilmDocument,
@@ -7,8 +8,12 @@ import {
 } from '@reelstory/templates';
 import type { ArtworkOverride, Movie } from '@reelstory/validation';
 import type { FilmWithActivity } from '@/data/mockFilms';
-import { ArtworkPicker } from '@/components/ArtworkPicker';
 import { ArtworkRow } from '@/components/ArtworkRow';
+
+const ArtworkPicker = dynamic(
+  () => import('@/components/ArtworkPicker').then((mod) => mod.ArtworkPicker),
+  { ssr: false }
+);
 import {
   artworkRowState,
   layoutEmitsBackdrop,

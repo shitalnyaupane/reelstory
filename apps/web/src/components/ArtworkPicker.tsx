@@ -15,6 +15,7 @@ import type {
   TmdbImage,
   TmdbImagesResponse,
 } from '@reelstory/validation';
+import { TmdbClient } from '@reelstory/api-client';
 import {
   tmdbBackdropImageUrl,
   tmdbPosterImageUrl,
@@ -175,19 +176,11 @@ export function ArtworkPicker({
     setLoading(true);
     setError(null);
 
-    fetch(
-      `/api/tmdb/movies/${tmdbId}/images${allLanguages ? '?allLanguages=true' : ''}`,
-      { signal: controller.signal },
-    )
-      .then(async (response) => {
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(
-            body?.error?.message || 'Could not load images from TMDB.',
-          );
-        }
-        imagesCache.set(cacheKey, body as TmdbImagesResponse);
-        setData(body as TmdbImagesResponse);
+    new TmdbClient()
+      .getMovieImages(tmdbId, allLanguages, { signal: controller.signal })
+      .then((body) => {
+        imagesCache.set(cacheKey, body);
+        setData(body);
       })
       .catch((fetchError: unknown) => {
         if (

@@ -1,32 +1,20 @@
 import "server-only";
-import { NextResponse } from "next/server";
+import type { ApiErrorCode } from "@reelstory/validation";
+import { apiErrorResponse } from "./api-response";
 import { TmdbGatewayFailure } from "./tmdb-gateway";
 
 export function tmdbFailureResponse(error: unknown) {
   if (error instanceof TmdbGatewayFailure) {
-    return NextResponse.json(
-      {
-        error: {
-          code: error.code,
-          message: error.message,
-          retryAfterSeconds: error.retryAfterSeconds,
-        },
-      },
-      {
-        status: error.status,
-        headers: error.retryAfterSeconds
-          ? { "Retry-After": String(error.retryAfterSeconds) }
-          : undefined,
-      },
+    return apiErrorResponse(
+      error.code as ApiErrorCode,
+      error.message,
+      error.status,
+      error.retryAfterSeconds,
     );
   }
-  return NextResponse.json(
-    {
-      error: {
-        code: "server_error",
-        message: "TMDB gateway could not complete the request.",
-      },
-    },
-    { status: 500 },
+  return apiErrorResponse(
+    "server_error",
+    "TMDB gateway could not complete the request.",
+    500,
   );
 }

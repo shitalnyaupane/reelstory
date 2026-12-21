@@ -1,4 +1,5 @@
 export * from "./url-normalizer";
+export * from "./letterboxd-url";
 export * from "./html";
 export * from "./export-parser";
 export * from "./rss-parser";

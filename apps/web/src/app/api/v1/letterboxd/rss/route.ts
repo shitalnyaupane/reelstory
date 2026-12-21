@@ -1,23 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { ApiErrorCode } from "@reelstory/validation";
 import {
   fetchLetterboxdRss,
   letterboxdFeedFailureResponse,
 } from "@/lib/letterboxd-feed";
+import {
+  apiErrorResponse,
+  CACHE_POLICIES,
+  guardRateLimit,
+} from "@/lib/server/api-response";
 
 export async function GET(request: NextRequest) {
+  const limited = guardRateLimit(request);
+  if (limited) return limited;
+
   const searchParams = request.nextUrl.searchParams;
   const username =
     searchParams.get("username") ?? searchParams.get("url") ?? "";
 
   if (!username.trim()) {
-    return NextResponse.json(
-      {
-        error: {
-          code: "invalid_username",
-          message: "A Letterboxd username is required.",
-        },
-      },
-      { status: 400 },
+    return apiErrorResponse(
+      "invalid_username",
+      "A Letterboxd username is required.",
+      400,
     );
   }
 
@@ -27,15 +32,17 @@ export async function GET(request: NextRequest) {
       headers: {
         "Content-Type": "application/rss+xml; charset=utf-8",
         "X-Letterboxd-Username": encodeURIComponent(normalized),
-        "Cache-Control": "public, max-age=0, s-maxage=300",
+        "Cache-Control": `public, s-maxage=${CACHE_POLICIES.letterboxdRss.sMaxAge}, stale-while-revalidate=${CACHE_POLICIES.letterboxdRss.staleWhileRevalidate}`,
         "X-Content-Type-Options": "nosniff",
       },
     });
   } catch (error) {
     const failure = letterboxdFeedFailureResponse(error);
-    return NextResponse.json(failure.body, {
-      status: failure.status,
-      ...(failure.headers ? { headers: failure.headers } : {}),
-    });
+    return apiErrorResponse(
+      failure.body.error.code as ApiErrorCode,
+      failure.body.error.message,
+      failure.status,
+      failure.body.error.retryAfterSeconds,
+    );
   }
 }

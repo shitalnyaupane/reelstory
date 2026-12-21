@@ -11,6 +11,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@reelstory/api-client": "workspace:*",
     "@reelstory/export": "workspace:*",
     "@reelstory/movie-providers": "workspace:*",
     "@reelstory/profile-import": "workspace:*",

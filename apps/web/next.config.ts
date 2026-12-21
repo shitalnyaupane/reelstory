@@ -1,13 +1,13 @@
-import type { NextConfig } from 'next';
-import path from 'path';
+import type { NextConfig } from "next";
+import path from "path";
 import {
   LEGACY_EDITOR_PATH,
   LEGACY_EDITOR_REDIRECT,
-} from './src/lib/legacy-editor-route';
+} from "./src/lib/legacy-editor-route";
 
 const nextConfig: NextConfig = {
-  output: 'standalone',
-  outputFileTracingRoot: path.join(__dirname, '../../'),
+  output: "standalone",
+  outputFileTracingRoot: path.join(__dirname, "../../"),
   async redirects() {
     return [
       {
@@ -18,28 +18,29 @@ const nextConfig: NextConfig = {
     ];
   },
   transpilePackages: [
-    '@reelstory/ui-tokens',
-    '@reelstory/validation',
-    '@reelstory/profile-import',
-    '@reelstory/movie-providers',
-    '@reelstory/storage',
-    '@reelstory/templates',
-    '@reelstory/renderer',
-    '@reelstory/export',
+    "@reelstory/api-client",
+    "@reelstory/ui-tokens",
+    "@reelstory/validation",
+    "@reelstory/profile-import",
+    "@reelstory/movie-providers",
+    "@reelstory/storage",
+    "@reelstory/templates",
+    "@reelstory/renderer",
+    "@reelstory/export",
   ],
   images: {
     remotePatterns: [
       {
-        protocol: 'https',
-        hostname: 'images.unsplash.com',
+        protocol: "https",
+        hostname: "images.unsplash.com",
       },
       {
-        protocol: 'https',
-        hostname: 'image.tmdb.org',
+        protocol: "https",
+        hostname: "image.tmdb.org",
       },
       {
-        protocol: 'https',
-        hostname: 'a.ltrbxd.com',
+        protocol: "https",
+        hostname: "a.ltrbxd.com",
       },
     ],
   },

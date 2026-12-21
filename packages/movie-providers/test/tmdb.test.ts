@@ -1,19 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import {
   moviePosterUrl,
-  TmdbClient,
   tmdbBackdropImageUrl,
   tmdbPosterImageUrl,
 } from "../src";
+import { TmdbClient } from "../../api-client/src";
 
 mock.module("server-only", () => ({}));
 
 const { GET: searchGet } =
-  await import("../../../apps/web/src/app/api/tmdb/search/route");
+  await import("../../../apps/web/src/app/api/v1/tmdb/search/route");
 const { GET: detailsGet } =
-  await import("../../../apps/web/src/app/api/tmdb/movies/[tmdbId]/route");
+  await import("../../../apps/web/src/app/api/v1/tmdb/movies/[tmdbId]/route");
 const { GET: imagesGet } =
-  await import("../../../apps/web/src/app/api/tmdb/movies/[tmdbId]/images/route");
+  await import("../../../apps/web/src/app/api/v1/tmdb/movies/[tmdbId]/images/route");
 
 const tokenSentinel = "test-token-never-return-this";
 const originalToken = process.env.TMDB_ACCESS_TOKEN;
@@ -116,7 +116,7 @@ describe("TMDB gateway search route", () => {
   it("normalizes search results and forwards query, page, and year", async () => {
     const response = await searchGet(
       request(
-        "http://localhost/api/tmdb/search?query=The%20Example&page=2&year=2022",
+        "http://localhost/api/v1/tmdb/search?query=The%20Example&page=2&year=2022",
       ),
     );
     const body = await response.json();
@@ -158,13 +158,13 @@ describe("TMDB gateway search route", () => {
 
   it("rejects invalid query and pagination without calling TMDB", async () => {
     const emptyQuery = await searchGet(
-      request("http://localhost/api/tmdb/search?query="),
+      request("http://localhost/api/v1/tmdb/search?query="),
     );
     const invalidPage = await searchGet(
-      request("http://localhost/api/tmdb/search?query=film&page=101"),
+      request("http://localhost/api/v1/tmdb/search?query=film&page=101"),
     );
     const longQuery = await searchGet(
-      request(`http://localhost/api/tmdb/search?query=${"a".repeat(101)}`),
+      request(`http://localhost/api/v1/tmdb/search?query=${"a".repeat(101)}`),
     );
 
     expect(emptyQuery.status).toBe(400);
@@ -177,7 +177,7 @@ describe("TMDB gateway search route", () => {
     delete process.env.TMDB_ACCESS_TOKEN;
 
     const response = await searchGet(
-      request("http://localhost/api/tmdb/search?query=film"),
+      request("http://localhost/api/v1/tmdb/search?query=film"),
     );
     const body = await response.text();
 
@@ -195,7 +195,7 @@ describe("TMDB gateway search route", () => {
     ) as unknown as typeof fetch;
 
     const response = await searchGet(
-      request("http://localhost/api/tmdb/search?query=film"),
+      request("http://localhost/api/v1/tmdb/search?query=film"),
     );
     const body = await response.text();
 
@@ -212,7 +212,7 @@ describe("TMDB gateway search route", () => {
     ) as unknown as typeof fetch;
 
     const response = await searchGet(
-      request("http://localhost/api/tmdb/search?query=film"),
+      request("http://localhost/api/v1/tmdb/search?query=film"),
     );
     const body = await response.text();
 
@@ -228,7 +228,7 @@ describe("TMDB gateway search route", () => {
     }) as unknown as typeof fetch;
 
     const response = await searchGet(
-      request("http://localhost/api/tmdb/search?query=film"),
+      request("http://localhost/api/v1/tmdb/search?query=film"),
     );
 
     expect(response.status).toBe(504);
@@ -261,7 +261,7 @@ describe("TMDB movie details route", () => {
     ) as unknown as typeof fetch;
 
     const response = await detailsGet(
-      new Request("http://localhost/api/tmdb/movies/501"),
+      new Request("http://localhost/api/v1/tmdb/movies/501"),
       { params: Promise.resolve({ tmdbId: "501" }) },
     );
     const body = await response.json();
@@ -289,7 +289,7 @@ describe("TMDB movie details route", () => {
 
   it("rejects invalid TMDB IDs", async () => {
     const response = await detailsGet(
-      new Request("http://localhost/api/tmdb/movies/abc"),
+      new Request("http://localhost/api/v1/tmdb/movies/abc"),
       { params: Promise.resolve({ tmdbId: "abc" }) },
     );
 
@@ -382,7 +382,7 @@ describe("TMDB movie images route", () => {
 
   function imagesRequest(tmdbId: string, query = "") {
     return [
-      new Request(`http://localhost/api/tmdb/movies/${tmdbId}/images${query}`),
+      new Request(`http://localhost/api/v1/tmdb/movies/${tmdbId}/images${query}`),
       { params: Promise.resolve({ tmdbId }) },
     ] as const;
   }
@@ -411,11 +411,9 @@ describe("TMDB movie images route", () => {
       `Bearer ${tokenSentinel}`,
     );
     expect(imagesCall[1].next?.revalidate).toBe(86400);
-    expect(body.posters.map((image: { filePath: string }) => image.filePath)).toEqual([
-      "/ko-poster.jpg",
-      "/en-poster.jpg",
-      "/textless-poster.jpg",
-    ]);
+    expect(
+      body.posters.map((image: { filePath: string }) => image.filePath),
+    ).toEqual(["/ko-poster.jpg", "/en-poster.jpg", "/textless-poster.jpg"]);
     expect(body.posters[0]).toEqual({
       filePath: "/ko-poster.jpg",
       width: 1000,
@@ -424,10 +422,9 @@ describe("TMDB movie images route", () => {
       voteAverage: 5,
       voteCount: 10,
     });
-    expect(body.backdrops.map((image: { filePath: string }) => image.filePath)).toEqual([
-      "/en-backdrop.jpg",
-      "/textless-backdrop.jpg",
-    ]);
+    expect(
+      body.backdrops.map((image: { filePath: string }) => image.filePath),
+    ).toEqual(["/en-backdrop.jpg", "/textless-backdrop.jpg"]);
     expect(JSON.stringify(body)).not.toContain(tokenSentinel);
   });
 
@@ -446,7 +443,9 @@ describe("TMDB movie images route", () => {
 
     const invalidId = await imagesGet(...imagesRequest("abc"));
     const zeroId = await imagesGet(...imagesRequest("0"));
-    const invalidFlag = await imagesGet(...imagesRequest("501", "?allLanguages=yes"));
+    const invalidFlag = await imagesGet(
+      ...imagesRequest("501", "?allLanguages=yes"),
+    );
 
     expect(invalidId.status).toBe(400);
     expect(zeroId.status).toBe(400);
@@ -457,7 +456,9 @@ describe("TMDB movie images route", () => {
   it("omits the language filter when all languages are requested", async () => {
     globalThis.fetch = routeFetch();
 
-    const response = await imagesGet(...imagesRequest("501", "?allLanguages=true"));
+    const response = await imagesGet(
+      ...imagesRequest("501", "?allLanguages=true"),
+    );
     const body = await response.json();
     const calls = globalThis.fetch.mock.calls as unknown as [string][];
     const imagesUrl = new URL(
@@ -466,7 +467,9 @@ describe("TMDB movie images route", () => {
 
     expect(response.status).toBe(200);
     expect(imagesUrl.searchParams.has("include_image_language")).toBe(false);
-    expect(body.posters.map((image: { filePath: string }) => image.filePath)).toEqual([
+    expect(
+      body.posters.map((image: { filePath: string }) => image.filePath),
+    ).toEqual([
       "/ko-poster.jpg",
       "/en-poster.jpg",
       "/textless-poster.jpg",
@@ -501,9 +504,15 @@ describe("TMDB movie images route", () => {
         vote_count: 1,
       },
     );
-    globalThis.fetch = routeFetch({ id: 501, posters: manyPosters, backdrops: [] });
+    globalThis.fetch = routeFetch({
+      id: 501,
+      posters: manyPosters,
+      backdrops: [],
+    });
 
-    const response = await imagesGet(...imagesRequest("501", "?allLanguages=true"));
+    const response = await imagesGet(
+      ...imagesRequest("501", "?allLanguages=true"),
+    );
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -523,9 +532,13 @@ describe("TMDB movie images route", () => {
   it("maps TMDB rate limits and forwards Retry-After", async () => {
     globalThis.fetch = mock(async (input: RequestInfo | URL) => {
       if (String(input).includes("/images")) {
-        return jsonResponse({ status_message: "private upstream detail" }, 429, {
-          "Retry-After": "7",
-        });
+        return jsonResponse(
+          { status_message: "private upstream detail" },
+          429,
+          {
+            "Retry-After": "7",
+          },
+        );
       }
       return jsonResponse(detailsPayload);
     }) as unknown as typeof fetch;
@@ -543,7 +556,10 @@ describe("TMDB movie images route", () => {
   it("maps upstream failures without returning their body", async () => {
     globalThis.fetch = mock(async (input: RequestInfo | URL) => {
       if (String(input).includes("/images")) {
-        return jsonResponse({ status_message: "upstream internal details" }, 503);
+        return jsonResponse(
+          { status_message: "upstream internal details" },
+          503,
+        );
       }
       return jsonResponse(detailsPayload);
     }) as unknown as typeof fetch;
@@ -589,7 +605,7 @@ describe("TMDB gateway client", () => {
     await client.searchMovies({ query: "film", page: 1, year: 2020 });
 
     const [input] = clientFetch.mock.calls[0] as unknown as [string];
-    expect(input).toStartWith("/api/tmdb/search?");
+    expect(input).toStartWith("/api/v1/tmdb/search?");
     expect(
       new URL(input, "https://reelstory.test").searchParams.get("year"),
     ).toBe("2020");

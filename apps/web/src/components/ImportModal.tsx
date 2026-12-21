@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -55,6 +55,8 @@ interface ImportModalProps {
   ) => Promise<void>;
   onSyncProfile: (username: string) => Promise<SyncOutcome>;
   onClearImported: () => Promise<void>;
+  initialTab?: 'export' | 'profile';
+  initialUsername?: string;
 }
 
 type ImportPhase = 'idle' | 'reading' | 'parsing' | 'saving' | 'done';
@@ -71,6 +73,8 @@ export function ImportModal({
   onImportExport,
   onSyncProfile,
   onClearImported,
+  initialTab,
+  initialUsername,
 }: ImportModalProps) {
   const [activeTab, setActiveTab] = useState<'export' | 'profile'>('export');
   const [phase, setPhase] = useState<ImportPhase>('idle');
@@ -88,6 +92,12 @@ export function ImportModal({
   const [lastAttempt, setLastAttempt] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (initialTab) setActiveTab(initialTab);
+    if (initialUsername) setProfileInput(initialUsername);
+  }, [isOpen, initialTab, initialUsername]);
 
   if (!isOpen) return null;
 
@@ -194,22 +204,13 @@ export function ImportModal({
     setSyncOutcome(null);
 
     try {
-      let resolved = raw;
       if (/(?:https?:\/\/)?boxd\.it\//i.test(raw)) {
-        const response = await fetch(
-          `/api/letterboxd-resolve?url=${encodeURIComponent(raw)}`
+        throw new Error(
+          'Short links are not supported. Paste the full Letterboxd URL.'
         );
-        const json = (await response.json().catch(() => ({}))) as {
-          username?: string;
-          error?: string;
-        };
-        if (!response.ok || !json.username) {
-          throw new Error(json.error || 'Could not resolve that Letterboxd link.');
-        }
-        resolved = json.username;
       }
 
-      const { username } = normalizeLetterboxdInput(resolved);
+      const { username } = normalizeLetterboxdInput(raw);
       await runSync(username);
     } catch (err) {
       setError(

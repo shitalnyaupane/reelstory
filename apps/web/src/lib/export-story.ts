@@ -135,7 +135,7 @@ function reviewFontId(document: StoryDocument): string | undefined {
 
 function exportImageUrl(url: string): string {
   return verifiedLetterboxdAvatarUrl(url)
-    ? `/api/letterboxd-avatar?url=${encodeURIComponent(url)}`
+    ? `/api/v1/letterboxd/avatar?url=${encodeURIComponent(url)}`
     : url;
 }
 

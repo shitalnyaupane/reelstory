@@ -11,6 +11,7 @@
   --on-accent: #1a1306;
   --glow: rgba(47, 111, 102, 0.28);
   --success: #5fb89a;
+  --warning: #e6a94b;
   --error: #d9686b;
   --paper: #f2efe8;
   --ink: #17191d;
@@ -18,12 +19,12 @@
 
   --radius-sm: 12px;
   --radius-md: 18px;
-  --radius-lg: 22px;
+  --radius-lg: 18px;
   --radius-pill: 999px;
 
-  --font-display: "Cormorant Garamond", Georgia, serif;
-  --font-body: "Inter", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Space Mono", monospace;
+  --font-display: var(--font-cormorant, "Cormorant Garamond"), Georgia, serif;
+  --font-body: var(--font-inter, "Inter"), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains, "JetBrains Mono"), "Space Mono", monospace;
 
   --shadow-level-0: none;
   --shadow-level-1: 0 24px 40px -12px rgba(0, 0, 0, 0.7);
@@ -44,6 +45,7 @@
   --on-accent: #fff9ef;
   --glow: rgba(47, 111, 102, 0.12);
   --success: #3d997c;
+  --warning: #8a5a12;
   --error: #c24d50;
   --paper: #fffdf8;
   --ink: #1a1a1f;

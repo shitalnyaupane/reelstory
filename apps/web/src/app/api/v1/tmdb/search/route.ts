@@ -1,9 +1,18 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { TmdbSearchRequestSchema } from "@reelstory/validation";
 import { searchTmdbMovies } from "@/lib/server/tmdb-gateway";
 import { tmdbFailureResponse } from "@/lib/server/tmdb-failure-response";
+import {
+  apiErrorResponse,
+  apiJson,
+  CACHE_POLICIES,
+  guardRateLimit,
+} from "@/lib/server/api-response";
 
 export async function GET(request: NextRequest) {
+  const limited = guardRateLimit(request);
+  if (limited) return limited;
+
   const searchParams = request.nextUrl.searchParams;
   const parsed = TmdbSearchRequestSchema.safeParse({
     query: searchParams.get("query") ?? undefined,
@@ -12,19 +21,15 @@ export async function GET(request: NextRequest) {
   });
 
   if (!parsed.success) {
-    return NextResponse.json(
-      {
-        error: {
-          code: "invalid_search",
-          message: "Enter a title, valid page, and optional release year.",
-        },
-      },
-      { status: 400 },
+    return apiErrorResponse(
+      "invalid_search",
+      "Enter a title, valid page, and optional release year.",
+      400,
     );
   }
 
   try {
-    return NextResponse.json(await searchTmdbMovies(parsed.data));
+    return apiJson(await searchTmdbMovies(parsed.data), CACHE_POLICIES.search);
   } catch (error) {
     return tmdbFailureResponse(error);
   }

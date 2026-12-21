@@ -13,7 +13,7 @@ import {
 import type { IStorageAdapter } from "@reelstory/storage";
 import type { LetterboxdExportResult } from "@reelstory/profile-import";
 import { hasReviewStyle } from "./story-studio";
-import { TmdbClient } from "@reelstory/movie-providers";
+import { TmdbClient } from "@reelstory/api-client";
 import {
   countUnmatchedFilms,
   deriveLibrary,

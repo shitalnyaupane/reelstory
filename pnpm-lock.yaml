@@ -185,6 +185,9 @@ importers:
 
   .:
     devDependencies:
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
       turbo:
         specifier: ^2.4.4
         version: 2.11.13
@@ -194,6 +197,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@reelstory/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@reelstory/export':
         specifier: workspace:*
         version: link:../../packages/export
@@ -255,6 +261,19 @@ importers:
       tailwindcss:
         specifier: ^3.4.17
         version: 3.4.19
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
+  packages/api-client:
+    dependencies:
+      '@reelstory/movie-providers':
+        specifier: workspace:*
+        version: link:../movie-providers
+      '@reelstory/validation':
+        specifier: workspace:*
+        version: link:../validation
+    devDependencies:
       typescript:
         specifier: ^5.7.3
         version: 5.9.3

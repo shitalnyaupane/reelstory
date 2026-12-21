@@ -3,7 +3,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import type { Movie, FilmActivity, TmdbMovie } from '@reelstory/validation';
 import type { FilmWithActivity } from '@/data/mockFilms';
-import { moviePosterUrl, tmdbPosterImageUrl, TmdbClient } from '@reelstory/movie-providers';
+import { moviePosterUrl, tmdbPosterImageUrl } from '@reelstory/movie-providers';
+import { TmdbClient } from '@reelstory/api-client';
 import {
   Search,
   SlidersHorizontal,

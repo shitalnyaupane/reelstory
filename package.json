@@ -15,6 +15,7 @@
     "fonts:fetch": "node apps/web/scripts/fetch-fontshare-fonts.mjs"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
     "turbo": "^2.4.4",
     "typescript": "^5.7.3"
   }

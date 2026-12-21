@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 
-const { GET } = await import("../src/app/api/letterboxd-avatar/route");
+mock.module("server-only", () => ({}));
+
+const { GET } = await import("../src/app/api/v1/letterboxd/avatar/route");
 
 const originalFetch = globalThis.fetch;
 let fetchMock: ReturnType<typeof mock>;
 
 function avatarRequest(url: string | null) {
   const query = url === null ? "" : `?url=${encodeURIComponent(url)}`;
-  return new Request(`http://localhost/api/letterboxd-avatar${query}`);
+  return new Request(`http://localhost/api/v1/letterboxd/avatar${query}`);
 }
 
 function imageResponse(bytes = new Uint8Array([1, 2, 3, 4])) {
