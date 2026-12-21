@@ -1,78 +1,49 @@
 'use client';
 
-import { useMemo, useReducer, useRef, useState, type KeyboardEvent } from 'react';
-import type { FilmWithActivity } from '@/data/mockFilms';
-import type {
-  ArtworkOverride,
-  Movie,
-  StoryDocument,
-} from '@reelstory/validation';
-import type { TemplatePreset } from '@reelstory/ui-tokens';
-import {
-  buildSingleFilmDocument,
-  buildTopFourStoryDocument,
-  type SingleFilmLayout,
-} from '@reelstory/templates';
-import {
-  exportModesFor,
-  exportPanelReducer,
-} from '@/lib/studio-export';
+import { useReducer, useRef, useState, type KeyboardEvent } from 'react';
 import dynamic from 'next/dynamic';
+import type { StoryDocument } from '@reelstory/validation';
+import { exportModesFor, exportPanelReducer } from '@/lib/studio-export';
 import { StoryCanvas } from '@/components/StoryCanvas';
+import {
+  Check,
+  ChevronDown,
+  Download,
+  Loader2,
+} from 'lucide-react';
 
 const StoryExportPanel = dynamic(
   () =>
-    import('@/components/StoryExportPanel').then((mod) => mod.StoryExportPanel),
+    import('@/components/StoryExportPanel').then(
+      (mod) => mod.StoryExportPanel
+    ),
   {
     ssr: false,
     loading: () => (
-      <div className="h-24 w-full animate-pulse rounded-sm bg-surface" />
+      <div
+        className="h-40 w-full animate-pulse rounded-sm bg-elev"
+        aria-hidden="true"
+      />
     ),
   }
 );
-import { ArtworkControls } from '@/components/ArtworkControls';
-import { Download, Loader2, Check, ChevronDown } from 'lucide-react';
 
 interface StoryCardPreviewProps {
   mode: 'single' | 'top4';
-  singleFilm: FilmWithActivity;
-  topFourFilms: Movie[];
-  topFourTitle?: string;
-  singleLayout: SingleFilmLayout;
-  template: TemplatePreset;
-  artwork?: {
-    movie: Movie;
-    onChange: (next: ArtworkOverride | undefined) => void;
-  };
-}
-
-function InstagramIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <rect x="3" y="3" width="18" height="18" rx="5" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none" />
-    </svg>
-  );
+  storyDoc: StoryDocument;
+  mobileTitle: string;
+  mobileYear?: number;
+  mobileExpanded: boolean;
+  onToggleMobileExpanded: () => void;
 }
 
 export function StoryCardPreview({
   mode,
-  singleFilm,
-  topFourFilms,
-  topFourTitle,
-  singleLayout,
-  template,
-  artwork,
+  storyDoc,
+  mobileTitle,
+  mobileYear,
+  mobileExpanded,
+  onToggleMobileExpanded,
 }: StoryCardPreviewProps) {
   const [isExporting, setIsExporting] = useState(false);
   const [downloadSuccess, setDownloadSuccess] = useState(false);
@@ -82,33 +53,9 @@ export function StoryCardPreview({
   const [exportError, setExportError] = useState<string | null>(null);
   const [isPrepareOpen, dispatchPrepare] = useReducer(
     exportPanelReducer,
-    false
+    true
   );
   const prepareButtonRef = useRef<HTMLButtonElement>(null);
-
-  const templateKey = (
-    template.id === 'film-stock'
-      ? 'film-stock'
-      : template.id === 'midnight'
-      ? 'midnight'
-      : template.id === 'poster-glow'
-      ? 'poster-glow'
-      : 'noir'
-  ) as 'noir' | 'film-stock' | 'midnight' | 'poster-glow';
-
-  const storyDoc: StoryDocument = useMemo(() => {
-    if (mode === 'top4') {
-      const top4Key = templateKey === 'poster-glow' ? 'midnight' : templateKey;
-      return buildTopFourStoryDocument(topFourFilms, top4Key, {
-        title: topFourTitle || 'TOP FOUR FAVORITES',
-      });
-    }
-
-    return buildSingleFilmDocument(singleFilm.movie, singleFilm.activity, {
-      layout: singleLayout,
-      templateId: templateKey,
-    });
-  }, [mode, singleFilm, topFourFilms, topFourTitle, singleLayout, templateKey]);
 
   const handleExport = async () => {
     setIsExporting(true);
@@ -141,139 +88,186 @@ export function StoryCardPreview({
   };
 
   return (
-    <div className="relative flex w-full flex-col items-center gap-3">
-      <StoryCanvas
-        document={storyDoc}
-        showSafeZones={showSafeZones}
-        className="max-w-[340px]"
+    <div className="relative flex w-full max-w-[400px] flex-col items-center gap-0 lg:gap-4">
+      <div
+        className={`relative w-full transition-[max-width] duration-200 ease-out motion-reduce:transition-none ${
+          mobileExpanded
+            ? 'max-w-[190px] sm:max-w-[220px]'
+            : 'max-w-[112px] sm:max-w-[132px]'
+        } lg:max-w-[400px]`}
       >
+        <StoryCanvas
+          document={storyDoc}
+          showSafeZones={showSafeZones}
+          className="max-w-none"
+        >
+          {mobileExpanded && (
+            <button
+              type="button"
+              onClick={() => setShowSafeZones((prev) => !prev)}
+              className={`absolute bottom-2 right-2 min-h-11 rounded-sm border px-3 font-mono text-[10px] backdrop-blur-md transition-colors focus-visible:outline-2 focus-visible:outline-accent lg:hidden ${
+                showSafeZones
+                  ? 'border-accent/60 bg-accent/20 text-accent'
+                  : 'border-line bg-bg/75 text-text'
+              }`}
+              title={`Toggle Instagram Safe Zones (${storyDoc.canvas.safeZones.top}px top & ${storyDoc.canvas.safeZones.bottom}px bottom)`}
+            >
+              {showSafeZones ? 'Zones On' : 'Safe Zones'}
+            </button>
+          )}
+        </StoryCanvas>
+      </div>
+
+      <div className="flex w-full flex-col items-center gap-1 pt-2 lg:hidden">
         <button
           type="button"
-          onClick={() => setShowSafeZones((prev) => !prev)}
-          className={`absolute bottom-3 right-3 min-h-8 rounded-sm border px-2 py-1 font-mono text-[10px] backdrop-blur-md transition-colors ${
-            showSafeZones
-              ? 'border-accent/60 bg-accent/20 text-accent'
-              : 'border-white/15 bg-black/50 text-muted hover:text-text'
-          }`}
-          title={`Toggle Instagram Safe Zones (${storyDoc.canvas.safeZones.top}px top & ${storyDoc.canvas.safeZones.bottom}px bottom)`}
+          onClick={onToggleMobileExpanded}
+          aria-expanded={mobileExpanded}
+          aria-label={
+            mobileExpanded ? 'Collapse story preview' : 'Expand story preview'
+          }
+          className="flex min-h-11 w-full items-center justify-center focus-visible:outline-2 focus-visible:outline-accent"
         >
-          {showSafeZones ? 'Zones On' : 'Safe Zones'}
+          <span aria-hidden="true" className="h-1 w-9 rounded-pill bg-line" />
         </button>
-      </StoryCanvas>
+        <div className="flex w-full items-baseline justify-between gap-3">
+          <span className="min-w-0 truncate font-display text-2xl font-medium leading-none text-text">
+            {mobileTitle}
+          </span>
+          {typeof mobileYear === 'number' && (
+            <span className="shrink-0 font-mono text-xs text-muted tabular-nums">
+              {mobileYear}
+            </span>
+          )}
+        </div>
+      </div>
 
-      <div className="flex w-full max-w-[340px] items-center justify-between gap-3">
-        <span className="flex items-baseline gap-3 font-mono text-[11px] text-muted">
-          <span>
+      <div className="hidden w-full flex-col gap-4 lg:flex">
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-mono text-[11px] text-muted tabular-nums">
             {storyDoc.canvas.width} × {storyDoc.canvas.height}
           </span>
-          <span className="font-body">9:16 story</span>
-        </span>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showSafeZones}
+            onClick={() => setShowSafeZones((prev) => !prev)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-sm px-1 text-xs text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <span>Safe zones</span>
+            <span
+              aria-hidden="true"
+              className={`relative h-5 w-9 rounded-pill border transition-colors ${
+                showSafeZones
+                  ? 'border-accent bg-accent/20'
+                  : 'border-line bg-elev'
+              }`}
+            >
+              <span
+                className={`absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full transition-[left,background-color] duration-200 ${
+                  showSafeZones
+                    ? 'left-[18px] bg-accent'
+                    : 'left-[3px] bg-muted'
+                }`}
+              />
+            </span>
+          </button>
+        </div>
 
         <button
           type="button"
           onClick={handleExport}
           disabled={isExporting}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-pill bg-accent px-4 text-xs font-semibold text-on-accent shadow-accent transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-pill bg-accent px-4 text-sm font-semibold text-on-accent shadow-accent transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
           title="Download full 1080x1920 PNG for Instagram Story"
         >
           {isExporting ? (
             <>
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>Exporting...</span>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <span>Exporting…</span>
             </>
           ) : downloadSuccess ? (
             <>
-              <Check className="w-3.5 h-3.5 text-on-accent" />
-              <span>Saved!</span>
+              <Check className="h-4 w-4 text-on-accent" aria-hidden="true" />
+              <span>Saved</span>
             </>
           ) : (
             <>
-              <Download className="w-3.5 h-3.5" />
+              <Download className="h-4 w-4" aria-hidden="true" />
               <span>Export PNG</span>
             </>
           )}
         </button>
-      </div>
 
-      {artwork && (
-        <div className="w-full max-w-[340px]">
-          <ArtworkControls
-            mode={mode}
-            movie={artwork.movie}
-            film={singleFilm}
-            layout={singleLayout}
-            templateId={templateKey}
-            onChange={artwork.onChange}
-          />
-        </div>
-      )}
+        {exportMessage && (
+          <p className="text-center text-xs text-muted">{exportMessage}</p>
+        )}
 
-      <div
-        className="w-full max-w-[340px]"
-        onKeyDown={handlePrepareKeyDown}
-      >
-        <button
-          ref={prepareButtonRef}
-          type="button"
-          aria-expanded={isPrepareOpen}
-          aria-controls="prepare-for-instagram-panel"
-          onClick={() => dispatchPrepare({ type: 'toggle' })}
-          className="group flex min-h-11 w-full items-center gap-2 rounded-sm border border-accent/40 bg-transparent px-3.5 text-sm font-medium text-accent hover:border-accent/70 hover:shadow-[0_0_22px_-8px_var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-safe:transition-[border-color,box-shadow,transform] motion-safe:duration-200 motion-safe:ease-out motion-safe:active:scale-[0.98]"
-        >
-          <InstagramIcon className="h-[18px] w-[18px] shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:-rotate-6" />
-          <span>Prepare for Instagram</span>
-          <ChevronDown
-            aria-hidden="true"
-            className={`ml-auto h-4 w-4 motion-safe:transition-transform motion-safe:duration-[180ms] motion-safe:ease-out ${
-              isPrepareOpen ? 'rotate-180' : ''
+        {exportWarning && (
+          <p
+            role="alert"
+            className="rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-center text-xs text-warning"
+          >
+            Export warning: {exportWarning}
+          </p>
+        )}
+
+        {exportError && (
+          <p
+            role="alert"
+            className="rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-center text-xs text-error"
+          >
+            {exportError}
+          </p>
+        )}
+
+        <div onKeyDown={handlePrepareKeyDown}>
+          <button
+            ref={prepareButtonRef}
+            type="button"
+            aria-expanded={isPrepareOpen}
+            aria-controls="prepare-for-instagram-panel"
+            onClick={() => dispatchPrepare({ type: 'toggle' })}
+            className={`flex min-h-12 w-full items-center justify-between gap-2 border border-line bg-surface px-4 py-3 text-sm font-medium text-text transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+              isPrepareOpen ? 'rounded-t-sm' : 'rounded-sm'
             }`}
-          />
-        </button>
+          >
+            <span>Prepare for Instagram</span>
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-4 w-4 text-muted transition-transform duration-200 ${
+                isPrepareOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
 
-        <div
-          id="prepare-for-instagram-panel"
-          aria-hidden={!isPrepareOpen}
-          inert={!isPrepareOpen}
-          className="grid motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-[220ms] motion-safe:ease-out"
-          style={{
-            gridTemplateRows: isPrepareOpen ? '1fr' : '0fr',
-            opacity: isPrepareOpen ? 1 : 0,
-          }}
-        >
-          <div className="min-h-0 overflow-hidden">
-            <div className="px-1.5 pb-2 pt-4">
-              <StoryExportPanel
-                document={storyDoc}
-                modes={exportModesFor(mode)}
-              />
+          <div
+            id="prepare-for-instagram-panel"
+            aria-hidden={!isPrepareOpen}
+            inert={!isPrepareOpen}
+            className="grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none"
+            style={{
+              gridTemplateRows: isPrepareOpen ? '1fr' : '0fr',
+              opacity: isPrepareOpen ? 1 : 0,
+            }}
+          >
+            <div className="min-h-0 overflow-hidden">
+              <div
+                className={`border border-t-0 border-line bg-surface px-4 pb-4 pt-2 ${
+                  isPrepareOpen ? 'rounded-b-sm' : ''
+                }`}
+              >
+                <StoryExportPanel
+                  document={storyDoc}
+                  modes={exportModesFor(mode)}
+                  compact
+                />
+              </div>
             </div>
           </div>
         </div>
       </div>
-
-      {exportMessage && (
-        <p className="w-full max-w-[340px] text-center text-xs text-muted">
-          {exportMessage}
-        </p>
-      )}
-
-      {exportWarning && (
-        <p
-          role="alert"
-          className="w-full max-w-[340px] border border-amber-700 bg-amber-950/40 px-2 py-1 text-center text-xs text-amber-100"
-        >
-          Export warning: {exportWarning}
-        </p>
-      )}
-
-      {exportError && (
-        <p
-          role="alert"
-          className="w-full max-w-[340px] border border-red-700 bg-red-950/40 px-2 py-1 text-center text-xs text-red-100"
-        >
-          {exportError}
-        </p>
-      )}
     </div>
   );
 }

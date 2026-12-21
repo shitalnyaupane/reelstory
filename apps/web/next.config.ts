@@ -29,18 +29,13 @@ const nextConfig: NextConfig = {
     "@reelstory/export",
   ],
   images: {
+    minimumCacheTTL: 604800,
+    deviceSizes: [384, 640],
+    imageSizes: [150, 196, 256],
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "images.unsplash.com",
-      },
-      {
-        protocol: "https",
         hostname: "image.tmdb.org",
-      },
-      {
-        protocol: "https",
-        hostname: "a.ltrbxd.com",
       },
     ],
   },

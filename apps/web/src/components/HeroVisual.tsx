@@ -1,4 +1,3 @@
-import { preload } from 'react-dom';
 import { HeroPosterArc, type ArcPoster } from './HeroPosterArc';
 
 interface HeroVisualProps {
@@ -6,9 +5,6 @@ interface HeroVisualProps {
 }
 
 export function HeroVisual({ posters }: HeroVisualProps) {
-  const center = posters[Math.floor(posters.length / 2)];
-  if (center) preload(center.url, { as: 'image', fetchPriority: 'high' });
-
   return (
     <>
       <HeroPosterArc posters={posters} />

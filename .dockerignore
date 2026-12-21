@@ -3,24 +3,25 @@
 .gitignore
 
 # Dependencies & Package Managers
-node_modules
-.pnpm-store
+**/node_modules
+**/.pnpm-store
 
 # Local & artifacts
-.local
-.local/
-*.log
+**/.local
+**/*.log
 
 # Build outputs
-.next
-dist
-build
-.turbo
+**/.next
+**/dist
+**/build
+**/.turbo
 
 # Environment variables
 .env
 .env.*
+**/.env
+**/.env.*
 
 # OS files
-.DS_Store
-Thumbs.db
+**/.DS_Store
+**/Thumbs.db

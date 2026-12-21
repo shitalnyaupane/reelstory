@@ -39,7 +39,7 @@ export function AppHeader({
   return (
     <header
       aria-label="Application navigation"
-      className="sticky top-0 z-40 border-b border-line bg-bg/95"
+      className="sticky top-0 z-40 border-b border-line bg-bg"
     >
       <div className="mx-auto flex min-h-16 w-full max-w-[1240px] items-center justify-between gap-3 px-5 sm:px-8 md:px-10">
         <div className="flex min-w-0 items-center gap-6 sm:gap-10">

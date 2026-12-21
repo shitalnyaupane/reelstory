@@ -23,7 +23,7 @@ export default function manifest(): MetadataRoute.Manifest {
       },
     ],
     share_target: {
-      action: "/",
+      action: "/share",
       method: "GET",
       params: {
         url: "url",

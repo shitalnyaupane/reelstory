@@ -45,7 +45,7 @@ export function ImportStrip({ onImportUrl, onUploadCsv }: ImportStripProps) {
             placeholder="letterboxd.com/username/"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
-            className="w-full rounded-sm border border-line bg-surface px-3 py-2.5 text-sm text-text placeholder:text-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-64"
+            className="w-full rounded-sm border border-line bg-surface px-3 py-2.5 text-sm text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-64"
           />
           <button
             type="submit"

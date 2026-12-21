@@ -1,3 +1,5 @@
+import Image from 'next/image';
+
 export interface ArcPoster {
   url: string;
   title: string;
@@ -39,19 +41,31 @@ export function HeroPosterArc({ posters }: HeroPosterArcProps) {
             }}
           >
             <div className="aspect-[2/3] overflow-hidden rounded-sm border border-rule bg-surface shadow-level1">
-              {poster && (
-                <img
-                  src={poster.url}
-                  alt=""
-                  width={342}
-                  height={513}
-                  sizes="(min-width: 640px) 196px, 168px"
-                  className="h-full w-full object-cover"
-                  loading={isCenter ? 'eager' : 'lazy'}
-                  fetchPriority={isCenter ? 'high' : 'low'}
-                  decoding={isCenter ? 'sync' : 'async'}
-                />
-              )}
+              {poster &&
+                (isCenter ? (
+                  <Image
+                    src={poster.url}
+                    alt=""
+                    width={342}
+                    height={513}
+                    sizes="(min-width: 640px) 196px, 150px"
+                    className="h-full w-full object-cover"
+                    priority
+                    fetchPriority="high"
+                  />
+                ) : (
+                  <img
+                    src={poster.url}
+                    alt=""
+                    width={342}
+                    height={513}
+                    sizes="(min-width: 640px) 196px, 168px"
+                    className="h-full w-full object-cover"
+                    loading="lazy"
+                    fetchPriority="low"
+                    decoding="async"
+                  />
+                ))}
             </div>
           </div>
         );

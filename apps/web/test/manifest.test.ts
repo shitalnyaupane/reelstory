@@ -6,7 +6,7 @@ describe("web app manifest", () => {
 
   it("declares a GET share target for url and text", () => {
     expect(value.share_target).toEqual({
-      action: "/",
+      action: "/share",
       method: "GET",
       params: { url: "url", text: "text" },
     });

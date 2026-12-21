@@ -12,11 +12,20 @@ import { AppHeader } from '@/components/AppHeader';
 import { AppBackground } from '@/components/AppBackground';
 import { FilmStrip } from '@/components/FilmStrip';
 import { HomeEmpty, HomeHero } from '@/components/HomeHero';
-import { TemplateCard } from '@/components/TemplateCard';
-import { StoryCardPreview } from '@/components/StoryCardPreview';
+import type { StudioTab } from '@/components/StoryBuilder';
 import type { SyncOutcome } from '@/components/ImportModal';
 import { TmdbAttribution } from '@/components/TmdbAttribution';
 
+const StoryBuilder = dynamic(
+  () =>
+    import('@/components/StoryBuilder').then((mod) => mod.StoryBuilder),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="min-h-[640px]" aria-hidden="true" />
+    ),
+  }
+);
 const LibraryView = dynamic(
   () => import('@/components/LibraryView').then((mod) => mod.LibraryView),
   { ssr: false }
@@ -39,20 +48,8 @@ const TopFourPickerModal = dynamic(
     ),
   { ssr: false }
 );
-const ReviewComposer = dynamic(
-  () => import('@/components/ReviewComposer').then((mod) => mod.ReviewComposer),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex flex-col gap-3" aria-hidden="true">
-        <div className="h-11 w-full animate-pulse rounded-sm bg-surface" />
-        <div className="h-36 w-full animate-pulse rounded-sm bg-surface" />
-      </div>
-    ),
-  }
-);
 import type { FilmWithActivity } from '@/data/mockFilms';
-import { storyLayouts, storyTemplates, type TemplatePreset } from '@reelstory/ui-tokens';
+import { storyTemplates, type TemplatePreset } from '@reelstory/ui-tokens';
 import { IndexedDbStorageAdapter } from '@reelstory/storage';
 import type { SingleFilmLayout } from '@reelstory/templates';
 import type {
@@ -66,7 +63,6 @@ import type {
   TmdbMovie,
 } from '@reelstory/validation';
 import { MovieSchema } from '@reelstory/validation';
-import { moviePosterUrl } from '@reelstory/movie-providers';
 import { LetterboxdClient, TmdbClient } from '@reelstory/api-client';
 import {
   movieIdForFilmKey,
@@ -74,7 +70,7 @@ import {
   shouldAutoSync,
   type LetterboxdExportResult,
 } from '@reelstory/profile-import';
-import { Clapperboard, Grid2X2, Check } from 'lucide-react';
+import { Check } from 'lucide-react';
 import {
   addMovieToLibrary,
   commitStudioReview,
@@ -131,6 +127,7 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
   const [generatorMode, setGeneratorMode] = useState<'single' | 'top4'>('single');
   const [singleLayout, setSingleLayout] = useState<SingleFilmLayout>('poster');
   const [topFourTitle, setTopFourTitle] = useState('TOP FOUR FAVORITES');
+  const [studioTab, setStudioTab] = useState<StudioTab>('layout');
 
   const storage = useMemo(() => new IndexedDbStorageAdapter(), []);
   const [movies, setMovies] = useState<Movie[]>([]);
@@ -364,6 +361,7 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
     selectStudioFilm(item);
     setGeneratorMode('single');
     setActiveTab('home');
+    setStudioTab('review');
     setStudioFocusRequest((request) => request + 1);
     showStatus(`Loaded "${item.movie.title}" into story studio.`);
 
@@ -676,6 +674,7 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
     selectStudioFilm(selection.film);
     setGeneratorMode(selection.mode);
     setActiveTab('home');
+    setStudioTab(selection.mode === 'single' ? 'review' : 'layout');
     setStudioFocusRequest((request) => request + 1);
     showStatus(`Loaded "${selection.film.movie.title}" into Story Studio.`);
   };
@@ -742,6 +741,7 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
       selectStudioFilm(film);
       setGeneratorMode('single');
       setActiveTab('home');
+      setStudioTab('review');
       setStudioFocusRequest((request) => request + 1);
       showStatus(
         route.kind === 'review'
@@ -759,12 +759,27 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
   };
 
   useEffect(() => {
-    const shared = shareTargetInput(window.location.search);
-    if (!shared) return;
+    const params = new URLSearchParams(window.location.search);
+    const shared = params.get('share') ?? shareTargetInput(window.location.search);
+    const notice = params.get('shareNotice');
+    if (!shared && !notice) return;
+
     const url = new URL(window.location.href);
     url.search = '';
     window.history.replaceState({}, '', url.toString());
-    setPendingShare(shared);
+
+    if (shared) {
+      setPendingShare(shared);
+      return;
+    }
+
+    const messages: Record<string, string> = {
+      'short-link': 'Short links cannot be opened here. Paste the full Letterboxd URL.',
+      hostile: 'That link is not a trusted Letterboxd URL.',
+      invalid: 'That does not look like a Letterboxd link.',
+      empty: 'Nothing was shared.',
+    };
+    showStatus(messages[notice ?? ''] ?? 'Could not open that share link.', 5000);
   }, []);
 
   useEffect(() => {
@@ -834,6 +849,7 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
               onSelect={(template) => {
                 setSelectedTemplate(template);
                 setActiveTab('home');
+                setStudioTab('style');
                 setStudioFocusRequest((request) => request + 1);
               }}
               onSelectLayout={(layout) => {
@@ -843,6 +859,7 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
                 );
                 if (palette) setSelectedTemplate(palette);
                 setActiveTab('home');
+                setStudioTab('layout');
                 setStudioFocusRequest((request) => request + 1);
               }}
               onBack={() => setActiveTab('home')}
@@ -910,196 +927,46 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
               )}
 
               {(hasLibrary || isLibraryLoading) && (
-              <div ref={studioRef}>
-              {studioVisible || studioFocusRequest > 0 ? (
-              <section
-                id="story-studio"
-                aria-labelledby="story-studio-heading"
-                className="grid w-full scroll-mt-20 gap-10 border-b border-line pb-10 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] lg:items-start lg:gap-14"
-              >
-                <div className="flex w-full min-w-0 flex-col gap-8">
-                  <div className="flex flex-col gap-3">
-                    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-line pb-4">
-                      <h2
-                        id="story-studio-heading"
-                        className="min-w-0 font-display text-3xl font-medium leading-tight text-text sm:text-4xl"
-                      >
-                        {generatorMode === 'single'
-                          ? selectedFilm?.movie.title ?? 'Story studio'
-                          : topFourTitle}
-                      </h2>
-
-                      <div
-                        role="group"
-                        aria-label="Story mode"
-                        className="flex items-center gap-1"
-                      >
-                        <button
-                          type="button"
-                          aria-pressed={generatorMode === 'single'}
-                          onClick={() => setGeneratorMode('single')}
-                          className={`min-h-11 rounded-sm px-3 text-sm transition-colors ${
-                            generatorMode === 'single'
-                              ? 'bg-accent font-semibold text-on-accent'
-                              : 'text-muted hover:text-text'
-                          }`}
-                        >
-                          Single Film
-                        </button>
-                        <button
-                          type="button"
-                          aria-pressed={generatorMode === 'top4'}
-                          onClick={() => setGeneratorMode('top4')}
-                          className={`flex min-h-11 items-center gap-1.5 rounded-sm px-3 text-sm transition-colors ${
-                            generatorMode === 'top4'
-                              ? 'bg-accent font-semibold text-on-accent'
-                              : 'text-muted hover:text-text'
-                          }`}
-                        >
-                          <Grid2X2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Top Four</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <p className="text-sm text-muted">
-                      {generatorMode === 'single'
-                        ? 'Pick a layout and palette, then write your review.'
-                        : 'A 2 × 2 poster grid built from your four chosen films.'}
-                    </p>
-                  </div>
-
-                  {generatorMode === 'single' && (
-                    <div className="flex flex-col gap-3">
-                      <h3 className="text-xs font-medium text-muted">Layout</h3>
-                      <div className="flex flex-wrap gap-2">
-                        {storyLayouts.map((variant) => (
-                          <button
-                            key={variant.id}
-                            type="button"
-                            onClick={() => {
-                              flushStudioReview();
-                              setSingleLayout(variant.id as SingleFilmLayout);
-                            }}
-                            className={`min-h-11 rounded-sm border px-3 text-sm transition-colors ${
-                              singleLayout === variant.id
-                                ? 'border-accent bg-accent-soft text-text'
-                                : 'border-line text-muted hover:border-muted hover:text-text'
-                            }`}
-                          >
-                            {variant.name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {generatorMode === 'top4' && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-4">
-                      <span className="text-sm text-text">
-                        {topFourFilms.length} films in the 2 × 2 grid
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setIsTopFourModalOpen(true)}
-                        className="min-h-11 rounded-sm border border-line px-4 text-sm text-accent transition-colors hover:border-accent"
-                      >
-                        Customize 4 slots
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="flex flex-col gap-3">
-                    <h3 className="text-xs font-medium text-muted">Palette</h3>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      {Object.values(storyTemplates).map((template) => (
-                        <TemplateCard
-                          key={template.id}
-                          template={template}
-                          isSelected={selectedTemplate.id === template.id}
-                          onSelect={(tmpl) => {
-                            flushStudioReview();
-                            setSelectedTemplate(tmpl);
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  {generatorMode === 'single' && studioReview && (
-                    <div className="flex flex-col gap-2">
-                      <label
-                        htmlFor="studio-review"
-                        className="text-xs font-medium text-muted"
-                      >
-                        Your review
-                      </label>
-                      <ReviewComposer
-                        id="studio-review"
-                        value={studioReview.draft}
-                        style={studioReview.draftStyle}
-                        posterUrl={
-                          selectedFilm
-                            ? moviePosterUrl(selectedFilm.movie, 'thumbnail')
-                            : null
-                        }
-                        paletteText={selectedTemplate.text}
-                        paletteAccent={selectedTemplate.accent}
-                        onChange={(text) =>
-                          setStudioReview((state) =>
-                            state ? editStudioReview(state, text) : state
-                          )
-                        }
-                        onStyleChange={(style) =>
-                          setStudioReview((state) =>
-                            state ? editStudioReviewStyle(state, style) : state
-                          )
-                        }
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex w-full justify-center lg:justify-end">
-                  {previewFilm ? (
-                    <StoryCardPreview
-                      mode={generatorMode}
-                      singleFilm={previewFilm}
-                      topFourFilms={previewTopFour}
-                      topFourTitle={topFourTitle}
+                <div ref={studioRef}>
+                  {studioVisible || studioFocusRequest > 0 ? (
+                    <StoryBuilder
+                      generatorMode={generatorMode}
+                      onGeneratorModeChange={setGeneratorMode}
                       singleLayout={singleLayout}
-                      template={selectedTemplate}
-                      artwork={{
-                        movie: selectedFilm?.movie ?? previewFilm.movie,
-                        onChange: (next) => {
-                          if (selectedFilm) {
-                            handleArtworkChange(selectedFilm.movie.id, next);
-                          }
-                        },
+                      onSingleLayoutChange={(layout) => {
+                        flushStudioReview();
+                        setSingleLayout(layout);
                       }}
+                      selectedTemplate={selectedTemplate}
+                      onTemplateChange={(template) => {
+                        flushStudioReview();
+                        setSelectedTemplate(template);
+                      }}
+                      topFourTitle={topFourTitle}
+                      topFourFilms={topFourFilms}
+                      previewTopFour={previewTopFour}
+                      previewFilm={previewFilm}
+                      selectedFilm={selectedFilm}
+                      studioReview={studioReview}
+                      onReviewChange={(text) =>
+                        setStudioReview((state) =>
+                          state ? editStudioReview(state, text) : state
+                        )
+                      }
+                      onReviewStyleChange={(style) =>
+                        setStudioReview((state) =>
+                          state ? editStudioReviewStyle(state, style) : state
+                        )
+                      }
+                      onArtworkChange={handleArtworkChange}
+                      onOpenTopFourPicker={() => setIsTopFourModalOpen(true)}
+                      activeTab={studioTab}
+                      onTabChange={setStudioTab}
                     />
                   ) : (
-                    <div className="flex aspect-[9/16] w-full max-w-[400px] flex-col justify-between rounded-md border border-line bg-surface/50 p-5">
-                      <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-                        <Clapperboard
-                          className="h-5 w-5 text-muted"
-                          aria-hidden="true"
-                        />
-                        <p className="text-[13px] text-muted">
-                          Your 9:16 story preview appears here
-                        </p>
-                      </div>
-                      <span className="font-mono text-[11px] text-muted">
-                        1080 x 1920
-                      </span>
-                    </div>
+                    <div className="min-h-[640px]" aria-hidden="true" />
                   )}
                 </div>
-              </section>
-              ) : (
-                <div className="min-h-[640px]" aria-hidden="true" />
-              )}
-              </div>
               )}
 
             </>
@@ -1107,36 +974,40 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
       </main>
       <TmdbAttribution />
 
-      <ImportModal
-        isOpen={isImportModalOpen}
-        onClose={() => {
-          setIsImportModalOpen(false);
-          setImportIntent(null);
-        }}
-        profile={importedProfile}
-        syncState={syncState}
-        clearCounts={clearCounts}
-        matchProgress={matchProgress}
-        unmatchedCount={importMeta?.unmatchedCount ?? 0}
-        isSyncing={isSyncing}
-        onImportExport={handleImportExport}
-        onSyncProfile={(username) => syncProfile(username)}
-        onClearImported={handleClearImported}
-        initialTab={importIntent?.tab}
-        initialUsername={importIntent?.username}
-      />
+      {isImportModalOpen && (
+        <ImportModal
+          isOpen
+          onClose={() => {
+            setIsImportModalOpen(false);
+            setImportIntent(null);
+          }}
+          profile={importedProfile}
+          syncState={syncState}
+          clearCounts={clearCounts}
+          matchProgress={matchProgress}
+          unmatchedCount={importMeta?.unmatchedCount ?? 0}
+          isSyncing={isSyncing}
+          onImportExport={handleImportExport}
+          onSyncProfile={(username) => syncProfile(username)}
+          onClearImported={handleClearImported}
+          initialTab={importIntent?.tab}
+          initialUsername={importIntent?.username}
+        />
+      )}
 
-      <TopFourPickerModal
-        isOpen={isTopFourModalOpen}
-        onClose={() => setIsTopFourModalOpen(false)}
-        movies={movies}
-        selectedMovies={topFourFilms}
-        onSave={(updated, title) => {
-          setTopFourFilms(updated);
-          setTopFourTitle(title);
-          showStatus('Top Four films updated.', 3000);
-        }}
-      />
+      {isTopFourModalOpen && (
+        <TopFourPickerModal
+          isOpen
+          onClose={() => setIsTopFourModalOpen(false)}
+          movies={movies}
+          selectedMovies={topFourFilms}
+          onSave={(updated, title) => {
+            setTopFourFilms(updated);
+            setTopFourTitle(title);
+            showStatus('Top Four films updated.', 3000);
+          }}
+        />
+      )}
     </div>
   );
 }

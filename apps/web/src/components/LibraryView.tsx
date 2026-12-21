@@ -296,7 +296,7 @@ export function LibraryView({
                   setSearchQuery(e.target.value);
                   setTmdbPage(1);
                 }}
-                className="min-h-11 w-full rounded-sm border border-line bg-surface pl-9 pr-4 text-sm text-text placeholder:text-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="min-h-11 w-full rounded-sm border border-line bg-surface pl-9 pr-4 text-sm text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               />
             </span>
           </label>
@@ -548,7 +548,7 @@ export function LibraryView({
                     )}
                   </div>
                   {latestAct.watchedDate && (
-                    <span className="font-mono text-[10px] text-muted/70 flex items-center gap-1">
+                    <span className="font-mono text-[10px] text-muted flex items-center gap-1">
                       <Calendar className="w-2.5 h-2.5" />
                       <span>{latestAct.watchedDate}</span>
                     </span>
@@ -620,7 +620,7 @@ export function LibraryView({
                     </p>
                   )}
                   <div className="flex items-center justify-between pt-1">
-                    <span className="font-mono text-[10px] text-muted/60">
+                    <span className="font-mono text-[10px] text-muted">
                       Source: {act.source}
                     </span>
                     <button

@@ -14,10 +14,9 @@ import {
   AlignRight,
   Ban,
   Bold,
-  Highlighter,
+  Check,
   Italic,
   List,
-  Palette,
   Quote,
   Underline,
 } from 'lucide-react';
@@ -153,9 +152,11 @@ export function ReviewComposer({
   const colorInputRef = useRef<HTMLInputElement>(null);
   const selectionRef = useRef({ start: 0, end: 0 });
   const swatchRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const alignMenuRef = useRef<HTMLDivElement>(null);
+  const alignButtonRef = useRef<HTMLButtonElement>(null);
 
   const [selection, setSelection] = useState({ start: 0, end: 0 });
-  const [stripOpen, setStripOpen] = useState(false);
+  const [alignOpen, setAlignOpen] = useState(false);
   const [mode, setMode] = useState<'text' | 'highlight'>('text');
   const [posterColors, setPosterColors] = useState<string[]>([]);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
@@ -172,7 +173,7 @@ export function ReviewComposer({
   };
 
   useEffect(() => {
-    if (!stripOpen || !posterUrl) return;
+    if (!posterUrl) return;
     const cached = posterColorCache.get(posterUrl);
     if (cached) {
       setPosterColors(cached);
@@ -208,7 +209,29 @@ export function ReviewComposer({
     return () => {
       cancelled = true;
     };
-  }, [stripOpen, posterUrl]);
+  }, [posterUrl]);
+
+  useEffect(() => {
+    if (!alignOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!alignMenuRef.current?.contains(event.target as Node)) {
+        setAlignOpen(false);
+      }
+    };
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setAlignOpen(false);
+        alignButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [alignOpen]);
 
   useLayoutEffect(() => {
     const textarea = textareaRef.current;
@@ -442,6 +465,17 @@ export function ReviewComposer({
     restoreSelection();
   };
 
+  const currentAlign = style.align ?? 'left';
+  const activeAlign =
+    alignOptions.find((option) => option.id === currentAlign) ?? alignOptions[0]!;
+  const ActiveAlignIcon = activeAlign.Icon;
+
+  const chooseAlign = (align: ReviewStyle['align']) => {
+    onStyleChange({ ...style, align });
+    setAlignOpen(false);
+    alignButtonRef.current?.focus();
+  };
+
   const clearFormatting = () => {
     if (hasSelection) {
       onStyleChange({ ...style, spans: clearSpanStyle(spans, range) });
@@ -517,226 +551,205 @@ export function ReviewComposer({
   const characters = value.length;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       <div
-        className="flex flex-wrap items-center gap-1 rounded-sm border border-line bg-elev/40 p-1"
+        className="flex items-center gap-2 border-b border-line pb-2"
         onMouseDown={(event) => event.preventDefault()}
         onPointerDown={(event) => {
           if (event.pointerType === 'mouse') event.preventDefault();
         }}
       >
-        <button
-          type="button"
-          aria-label="Bold"
-          title="Bold (**text**)"
-          onClick={() => wrapSelection('**', 'bold text')}
-          className="flex h-9 w-9 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          <Bold className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          aria-label="Italic"
-          title="Italic (*text*)"
-          onClick={() => wrapSelection('*', 'italic text')}
-          className="flex h-9 w-9 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          <Italic className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
-        <button
-          type="button"
-          aria-label="Quote"
-          aria-pressed={isQuoteBlockActive(value, selection.start)}
-          title="Quote the paragraph under the cursor (> text)"
-          onClick={toggleQuote}
-          className={`flex h-9 w-9 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
-            isQuoteBlockActive(value, selection.start)
-              ? 'bg-accent-soft text-accent'
-              : 'text-muted hover:bg-elev hover:text-text'
-          }`}
-        >
-          <Quote className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          aria-label="Bullet list"
-          title="Bullet list (- item)"
-          onClick={() => prefixLines('- ')}
-          className="flex h-9 w-9 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          <List className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
-        {alignOptions.map(({ id: align, label, Icon }) => (
+        <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
           <button
-            key={align}
             type="button"
-            aria-label={label}
-            aria-pressed={style.align === align}
-            title={label}
-            onClick={() => onStyleChange({ ...style, align })}
-            className={`flex h-9 w-9 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
-              style.align === align
+            aria-label="Bold"
+            title="Bold (**text**)"
+            onClick={() => wrapSelection('**', 'bold text')}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <Bold className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Italic"
+            title="Italic (*text*)"
+            onClick={() => wrapSelection('*', 'italic text')}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <Italic className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Quote"
+            aria-pressed={isQuoteBlockActive(value, selection.start)}
+            title="Quote the paragraph under the cursor (> text)"
+            onClick={toggleQuote}
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+              isQuoteBlockActive(value, selection.start)
                 ? 'bg-accent-soft text-accent'
                 : 'text-muted hover:bg-elev hover:text-text'
             }`}
           >
-            <Icon className="h-4 w-4" aria-hidden="true" />
+            <Quote className="h-4 w-4" aria-hidden="true" />
           </button>
-        ))}
-        <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
-        <FontPicker
-          value={style.font}
-          onChange={(font) =>
-            onStyleChange({ ...style, font: font as ReviewStyle['font'] })
-          }
-        />
-        <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
-        <button
-          type="button"
-          aria-label="Colors"
-          aria-expanded={stripOpen}
-          title="Text and highlight colors"
-          onClick={() => setStripOpen((open) => !open)}
-          className={`flex h-9 items-center gap-1.5 rounded-sm px-2 transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
-            stripOpen
-              ? 'bg-accent-soft text-accent'
-              : 'text-muted hover:bg-elev hover:text-text'
-          }`}
-        >
-          <Palette className="h-4 w-4" aria-hidden="true" />
-          <span
-            aria-hidden="true"
-            className="h-2.5 w-2.5 rounded-full border border-black/40"
-            style={{ backgroundColor: style.color ?? 'transparent' }}
-          />
-        </button>
-      </div>
-
-      <div
-        className={`overflow-hidden transition-[max-height,opacity] duration-[180ms] ease-out motion-reduce:transition-none ${
-          stripOpen ? 'max-h-60 opacity-100' : 'max-h-0 opacity-0'
-        }`}
-      >
-        <div
-          className="flex flex-col gap-2 rounded-sm border border-line bg-elev/40 p-2"
-          onMouseDown={(event) => event.preventDefault()}
-          onPointerDown={(event) => {
-            if (event.pointerType === 'mouse') event.preventDefault();
-          }}
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-line px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
-              {hasSelection ? 'Selection' : 'All text'}
-            </span>
-
-            <div
-              role="group"
-              aria-label="Color target"
-              className="flex rounded-sm border border-line p-0.5"
-            >
-              {(['text', 'highlight'] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={mode === option}
-                  onClick={() => setMode(option)}
-                  className={`min-h-8 rounded-sm px-2.5 text-xs font-medium capitalize transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
-                    mode === option
-                      ? 'bg-accent-soft text-accent'
-                      : 'text-muted hover:text-text'
-                  }`}
-                >
-                  {option === 'text' ? 'Text' : 'Highlight'}
-                </button>
-              ))}
-            </div>
-
+          <button
+            type="button"
+            aria-label="Underline"
+            aria-pressed={underlineActive}
+            title="Underline"
+            onClick={toggleUnderline}
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+              underlineActive
+                ? 'bg-accent-soft text-accent'
+                : 'text-muted hover:bg-elev hover:text-text'
+            }`}
+          >
+            <Underline className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Bullet list"
+            title="Bullet list (- item)"
+            onClick={() => prefixLines('- ')}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <List className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <div ref={alignMenuRef} className="relative shrink-0">
             <button
+              ref={alignButtonRef}
               type="button"
-              aria-label="Underline"
-              aria-pressed={underlineActive}
-              title="Underline"
-              onClick={toggleUnderline}
-              className={`flex h-8 w-8 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
-                underlineActive
+              aria-label={`Text alignment: ${activeAlign.label}`}
+              aria-haspopup="menu"
+              aria-expanded={alignOpen}
+              title="Text alignment"
+              onClick={() => setAlignOpen((open) => !open)}
+              className={`flex h-11 w-11 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+                alignOpen
                   ? 'bg-accent-soft text-accent'
                   : 'text-muted hover:bg-elev hover:text-text'
               }`}
             >
-              <Underline className="h-4 w-4" aria-hidden="true" />
+              <ActiveAlignIcon className="h-4 w-4" aria-hidden="true" />
             </button>
+            {alignOpen && (
+              <div
+                role="menu"
+                aria-label="Text alignment"
+                className="absolute left-0 top-full z-30 mt-1 flex min-w-44 flex-col rounded-sm border border-line bg-elev p-1 shadow-level1"
+              >
+                {alignOptions.map(({ id: align, label, Icon }) => {
+                  const selected = currentAlign === align;
+                  return (
+                    <button
+                      key={align}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={selected}
+                      onClick={() => chooseAlign(align)}
+                      className={`flex min-h-11 items-center gap-2 rounded-sm px-3 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+                        selected
+                          ? 'bg-accent-soft text-accent'
+                          : 'text-muted hover:bg-surface hover:text-text'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="flex-1">{label}</span>
+                      {selected && (
+                        <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <span
+            className="mx-1 hidden h-5 w-px shrink-0 bg-line sm:block"
+            aria-hidden="true"
+          />
+          <div className="hidden shrink-0 sm:block">
+            <FontPicker
+              value={style.font}
+              onChange={(font) =>
+                onStyleChange({ ...style, font: font as ReviewStyle['font'] })
+              }
+            />
+          </div>
+        </div>
+        <span className="inline-flex min-h-8 shrink-0 items-center rounded-pill border border-line bg-surface px-2.5 text-[11px] text-muted">
+          {hasSelection ? 'Selection' : 'All text'}
+        </span>
+      </div>
 
+      <div
+        className="flex flex-col gap-2 rounded-sm border border-line bg-surface p-2"
+        onMouseDown={(event) => event.preventDefault()}
+        onPointerDown={(event) => {
+          if (event.pointerType === 'mouse') event.preventDefault();
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label="Color target"
+            className="flex rounded-sm border border-line bg-surface p-0.5"
+          >
+            {(['text', 'highlight'] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={mode === option}
+                onClick={() => setMode(option)}
+                className={`min-h-11 rounded-sm px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+                  mode === option
+                    ? 'bg-elev text-text'
+                    : 'text-muted hover:text-text'
+                }`}
+              >
+                {option === 'text' ? 'Text' : 'Highlight'}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={clearFormatting}
+            className="min-h-11 rounded-sm px-2 text-[11px] font-medium text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            Clear formatting
+          </button>
+        </div>
+
+        {confirmClearAll && !hasSelection && (
+          <div className="flex flex-wrap items-center gap-2 rounded-sm border border-line px-2 py-1 text-[11px] text-muted">
+            <span>Clear all review formatting?</span>
             <button
               type="button"
               onClick={clearFormatting}
-              className="ml-auto min-h-8 rounded-sm border border-line px-2 text-[11px] font-medium text-muted transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+              className="min-h-11 rounded-sm bg-accent px-3 font-semibold text-on-accent"
             >
-              Clear formatting
+              Clear
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmClearAll(false)}
+              className="min-h-11 rounded-sm px-3 hover:text-text"
+            >
+              Cancel
             </button>
           </div>
+        )}
 
-          {confirmClearAll && !hasSelection && (
-            <div className="flex flex-wrap items-center gap-2 rounded-sm border border-line px-2 py-1 text-[11px] text-muted">
-              <span>Clear all review formatting?</span>
-              <button
-                type="button"
-                onClick={clearFormatting}
-                className="min-h-7 rounded-sm bg-accent px-2 font-semibold text-on-accent"
-              >
-                Clear
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmClearAll(false)}
-                className="min-h-7 rounded-sm px-2 hover:text-text"
-              >
-                Cancel
-              </button>
-            </div>
-          )}
+        <div
+          role="radiogroup"
+          aria-label={mode === 'text' ? 'Text color' : 'Highlight color'}
+          className="flex items-center gap-1 overflow-x-auto pb-1"
+        >
+          {swatches.map((swatch, index) => {
+            const selected = isSelected(swatch);
 
-          <div
-            role="radiogroup"
-            aria-label={mode === 'text' ? 'Text color' : 'Highlight color'}
-            className="flex items-center gap-0 overflow-x-auto pb-1"
-          >
-            {swatches.map((swatch, index) => {
-              const selected = isSelected(swatch);
-
-              if (swatch.kind === 'custom') {
-                return (
-                  <button
-                    key={swatch.key}
-                    ref={(node) => {
-                      swatchRefs.current[index] = node;
-                    }}
-                    type="button"
-                    role="radio"
-                    aria-checked={false}
-                    aria-label="Custom color"
-                    title="Custom color"
-                    tabIndex={focusIndex === index ? 0 : -1}
-                    onFocus={() => setFocusIndex(index)}
-                    onKeyDown={(event) => handleSwatchKeyDown(event, index)}
-                    onClick={() => colorInputRef.current?.click()}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="flex h-8 w-8 items-center justify-center rounded-full p-[3px]"
-                      style={{
-                        background:
-                          'conic-gradient(#FF0000, #FFFF00, #00FF00, #00FFFF, #0000FF, #FF00FF, #FF0000)',
-                      }}
-                    >
-                      <span className="h-full w-full rounded-full bg-elev" />
-                    </span>
-                  </button>
-                );
-              }
-
+            if (swatch.kind === 'custom') {
               return (
                 <button
                   key={swatch.key}
@@ -745,53 +758,85 @@ export function ReviewComposer({
                   }}
                   type="button"
                   role="radio"
-                  aria-checked={selected}
-                  aria-label={swatch.name}
-                  title={swatch.name}
+                  aria-checked={false}
+                  aria-label="Custom color"
+                  title="Custom color"
                   tabIndex={focusIndex === index ? 0 : -1}
                   onFocus={() => setFocusIndex(index)}
                   onKeyDown={(event) => handleSwatchKeyDown(event, index)}
-                  onClick={() => applyColor(swatch.value)}
+                  onClick={() => colorInputRef.current?.click()}
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                   <span
                     aria-hidden="true"
-                    className={`flex h-8 w-8 items-center justify-center rounded-full border border-black/50 ${
-                      selected ? 'ring-2 ring-white ring-offset-2 ring-offset-[#0A0A0C]' : ''
-                    }`}
-                    style={
-                      swatch.kind === 'default'
-                        ? { backgroundColor: '#2A2D31' }
-                        : { backgroundColor: swatch.value ?? 'transparent' }
-                    }
+                    className="flex h-8 w-8 items-center justify-center rounded-full p-[3px]"
+                    style={{
+                      background:
+                        'conic-gradient(#FF0000, #FFFF00, #00FF00, #00FFFF, #0000FF, #FF00FF, #FF0000)',
+                    }}
                   >
-                    {swatch.kind === 'default' && (
-                      <Ban className="h-4 w-4 text-muted" aria-hidden="true" />
-                    )}
+                    <span className="h-full w-full rounded-full bg-elev" />
                   </span>
                 </button>
               );
-            })}
+            }
 
-            <input
-              ref={colorInputRef}
-              type="color"
-              aria-label="Custom color"
-              value={
-                currentColor && currentColor !== 'mixed'
-                  ? currentColor
-                  : mode === 'highlight'
-                    ? '#F5D547'
-                    : '#F2EFE8'
-              }
-              onChange={(event) => applyColor(event.target.value)}
-              className="sr-only"
-            />
-          </div>
+            return (
+              <button
+                key={swatch.key}
+                ref={(node) => {
+                  swatchRefs.current[index] = node;
+                }}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                aria-label={swatch.name}
+                title={swatch.name}
+                tabIndex={focusIndex === index ? 0 : -1}
+                onFocus={() => setFocusIndex(index)}
+                onKeyDown={(event) => handleSwatchKeyDown(event, index)}
+                onClick={() => applyColor(swatch.value)}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border border-line ${
+                    selected
+                      ? 'ring-2 ring-accent ring-offset-2 ring-offset-surface'
+                      : ''
+                  }`}
+                  style={
+                    swatch.kind === 'default'
+                      ? { backgroundColor: 'var(--elev)' }
+                      : { backgroundColor: swatch.value ?? 'transparent' }
+                  }
+                >
+                  {swatch.kind === 'default' && (
+                    <Ban className="h-4 w-4 text-muted" aria-hidden="true" />
+                  )}
+                </span>
+              </button>
+            );
+          })}
+
+          <input
+            ref={colorInputRef}
+            type="color"
+            aria-label="Custom color"
+            value={
+              currentColor && currentColor !== 'mixed'
+                ? currentColor
+                : mode === 'highlight'
+                  ? '#F5D547'
+                  : '#F2EFE8'
+            }
+            onChange={(event) => applyColor(event.target.value)}
+            className="sr-only"
+          />
         </div>
       </div>
 
-      <div className="relative">
+      <div className="relative rounded-sm border border-line bg-surface">
         <div
           ref={overlayRef}
           aria-hidden="true"
@@ -800,7 +845,7 @@ export function ReviewComposer({
             height: metrics.height,
             textAlign: style.align ?? 'left',
           }}
-          className="pointer-events-none absolute left-px top-px overflow-hidden whitespace-pre-wrap break-words px-4 py-3 text-sm leading-relaxed text-text"
+          className="pointer-events-none absolute left-0 top-0 overflow-hidden whitespace-pre-wrap break-words px-4 py-3 text-sm leading-relaxed text-text"
         >
           {segments.map((segment, index) => (
             <span
@@ -855,7 +900,7 @@ export function ReviewComposer({
           }}
           placeholder="What stayed with you? Paragraphs, quotes, bullets and **bold** or *italic* are all welcome."
           style={{ textAlign: style.align ?? 'left' }}
-          className="relative min-h-40 w-full resize-y rounded-sm border border-line bg-transparent px-4 py-3 text-sm leading-relaxed text-transparent caret-text placeholder:text-muted/70 selection:bg-accent/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="relative min-h-40 w-full resize-y rounded-sm border-0 bg-transparent px-4 py-3 text-sm leading-relaxed text-transparent caret-text placeholder:text-muted selection:bg-accent/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         />
       </div>
 

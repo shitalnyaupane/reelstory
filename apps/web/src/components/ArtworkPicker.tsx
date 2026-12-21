@@ -208,7 +208,7 @@ export function ArtworkPicker({
         dialog?.querySelectorAll<HTMLElement>(
           'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
         ) ?? [],
-      );
+      ).filter((element) => element.getClientRects().length > 0);
 
     const first = focusables()[0];
     first?.focus();
@@ -278,17 +278,6 @@ export function ArtworkPicker({
       },
     ];
 
-    if (kind === 'backdrop') {
-      list.push({
-        key: 'none',
-        badge: 'None',
-        ariaLabel: `No backdrop, gradient only${currentState === 'none' ? ', selected' : ''}`,
-        selected: currentState === 'none',
-        placeholder: 'Gradient only',
-        onSelect: () => onChange(selectArtworkPath(override, 'backdrop', null)),
-      });
-    }
-
     for (const image of images) {
       const selected =
         kind === 'poster'
@@ -310,6 +299,17 @@ export function ArtworkPicker({
           kind === 'backdrop' && isLowResolutionBackdrop(image),
         selected,
         onSelect: () => onChange(selectArtworkPath(override, kind, image.filePath)),
+      });
+    }
+
+    if (kind === 'backdrop') {
+      list.push({
+        key: 'none',
+        badge: 'None',
+        ariaLabel: `No backdrop, gradient only${currentState === 'none' ? ', selected' : ''}`,
+        selected: currentState === 'none',
+        placeholder: 'Gradient only',
+        onSelect: () => onChange(selectArtworkPath(override, 'backdrop', null)),
       });
     }
 
@@ -364,6 +364,10 @@ export function ArtworkPicker({
         onClick={(event) => event.stopPropagation()}
         className="flex max-h-[90vh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-level2 motion-safe:animate-[artwork-sheet-in_220ms_ease-out] md:max-h-[85vh] md:max-w-[880px] md:rounded-md md:motion-safe:animate-[artwork-dialog-in_180ms_ease-out]"
       >
+        <div
+          aria-hidden="true"
+          className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-pill bg-line md:hidden"
+        />
         <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
           <div className="min-w-0">
             <h2
@@ -371,6 +375,11 @@ export function ArtworkPicker({
               className="font-display text-2xl font-medium text-text"
             >
               Choose {kind}
+              {kind === 'backdrop' && (
+                <span className="ml-2 font-body text-sm font-normal text-muted">
+                  16:9
+                </span>
+              )}
             </h2>
             <p className="mt-0.5 truncate text-xs text-muted">
               {movie.title}
@@ -417,7 +426,7 @@ export function ArtworkPicker({
                 className={`grid gap-2 ${
                   kind === 'poster'
                     ? 'grid-cols-3 md:grid-cols-5'
-                    : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3'
+                    : 'grid-cols-2 md:grid-cols-3'
                 }`}
               >
                 {Array.from({ length: kind === 'poster' ? 10 : 6 }).map(
@@ -451,7 +460,7 @@ export function ArtworkPicker({
                   className={`grid gap-2 ${
                     kind === 'poster'
                       ? 'grid-cols-3 md:grid-cols-5'
-                      : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3'
+                      : 'grid-cols-2 md:grid-cols-3'
                   }`}
                 >
                   {options.map((option, index) => (
@@ -485,25 +494,46 @@ export function ArtworkPicker({
           </aside>
         </div>
 
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
-          <button
-            type="button"
-            onClick={() => onChange(resetArtworkOverride(override, kind))}
-            className="flex min-h-11 items-center gap-1.5 text-xs text-muted transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Reset to default</span>
-          </button>
+        <footer className="flex items-center justify-between gap-2 border-t border-line px-4 py-3 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2 md:gap-3">
+            <div className="h-12 w-7 shrink-0 overflow-hidden rounded-sm md:hidden">
+              <StoryCanvas document={previewDocument} />
+            </div>
+            <button
+              type="button"
+              aria-label="Reset to default"
+              onClick={() => onChange(resetArtworkOverride(override, kind))}
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-sm text-xs text-muted transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden md:inline">Reset to default</span>
+            </button>
+          </div>
 
-          <a
-            href="https://www.themoviedb.org"
-            target="_blank"
-            rel="noreferrer"
-            className="flex min-h-11 items-center gap-2 text-[10px] text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            <img src="/tmdb-logo.svg" alt="TMDB" width={60} height={8} />
-            <span>Images from TMDB</span>
-          </a>
+          <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+            <a
+              href="https://www.themoviedb.org"
+              target="_blank"
+              rel="noreferrer"
+              className="flex min-h-11 items-center gap-2 text-[10px] text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <img
+                src="/tmdb-logo.svg"
+                alt="TMDB"
+                width={60}
+                height={8}
+                className="hidden sm:block"
+              />
+              <span>Images from TMDB</span>
+            </a>
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-11 shrink-0 rounded-pill bg-accent px-4 text-xs font-semibold text-on-accent transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:hidden"
+            >
+              Use {kind}
+            </button>
+          </div>
         </footer>
       </div>
     </div>
