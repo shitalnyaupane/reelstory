@@ -19,8 +19,8 @@ describe("web app manifest", () => {
   });
 
   it("uses the darkroom theme", () => {
-    expect(value.theme_color).toBe("#08090B");
-    expect(value.background_color).toBe("#08090B");
+    expect(value.theme_color).toBe("#F6F2EA");
+    expect(value.background_color).toBe("#F6F2EA");
     expect(value.display).toBe("standalone");
   });
 });
