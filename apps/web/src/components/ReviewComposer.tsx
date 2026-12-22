@@ -2,7 +2,6 @@
 
 import {
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -233,7 +232,7 @@ export function ReviewComposer({
     };
   }, [alignOpen]);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const textarea = textareaRef.current;
     if (!textarea) return;
 

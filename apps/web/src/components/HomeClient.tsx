@@ -9,6 +9,11 @@ import React, {
 } from 'react';
 import dynamic from 'next/dynamic';
 import { AppHeader } from '@/components/AppHeader';
+import {
+  MigrationNotice,
+  StatusToast,
+  SyncErrorBanner,
+} from '@/components/StudioNotices';
 import { AppBackground } from '@/components/AppBackground';
 import { FilmStrip } from '@/components/FilmStrip';
 import { HomeEmpty, HomeHero } from '@/components/HomeHero';
@@ -50,10 +55,15 @@ const TopFourPickerModal = dynamic(
 );
 import type { FilmWithActivity } from '@/data/mockFilms';
 import { storyTemplates, type TemplatePreset } from '@reelstory/ui-tokens';
-import { IndexedDbStorageAdapter } from '@reelstory/storage';
+import {
+  IndexedDbStorageAdapter,
+  createBackup,
+  restoreBackup,
+} from '@reelstory/storage';
 import type { SingleFilmLayout } from '@reelstory/templates';
 import type {
   ArtworkOverride,
+  BackupBundle,
   FilmActivity,
   ImportedProfile,
   ImportMeta,
@@ -70,16 +80,14 @@ import {
   shouldAutoSync,
   type LetterboxdExportResult,
 } from '@reelstory/profile-import';
-import { Check } from 'lucide-react';
 import {
   addMovieToLibrary,
   commitStudioReview,
   editStudioReview,
   editStudioReviewStyle,
-  filmKey,
   isStudioReviewDirty,
   openStudioReview,
-  previewMatchesFilm,
+  previewFilmFor,
   saveReviewForMovie,
   selectStudioFilmAfterTmdbAdd,
   studioFilmForMovie,
@@ -89,6 +97,12 @@ import {
 import { withEffectiveArtwork } from '@/lib/artwork';
 import { orderStripFilms } from '@/lib/film-strip';
 import { routeSmartFieldInput, shareTargetInput } from '@/lib/smart-field';
+import {
+  backupFileName,
+  downloadJson,
+  safetyBackupFileName,
+} from '@/lib/backup-ui';
+import { useDeferredMount } from '@/lib/use-deferred-mount';
 import {
   applyExportImport,
   applyRssSync,
@@ -150,8 +164,10 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
   const [studioReview, setStudioReview] = useState<StudioReviewState | null>(null);
   const [studioFocusRequest, setStudioFocusRequest] = useState(0);
 
+  const [lastBackupAt, setLastBackupAt] = useState<string | undefined>();
   const [studioVisible, setStudioVisible] = useState(false);
   const studioRef = useRef<HTMLDivElement>(null);
+  const deferredReady = useDeferredMount(2000);
 
   const syncInFlight = useRef(false);
   const matchAbortRef = useRef<AbortController | null>(null);
@@ -186,15 +202,23 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
       try {
         await storage.init();
         const migration = await migrateLegacyImportData(storage);
-        const [storedMovies, storedActivities, storedProfile, films, meta, sync] =
-          await Promise.all([
-            storage.getMovies(),
-            storage.getActivities(),
-            storage.getProfile(),
-            storage.getLetterboxdFilms(),
-            storage.getImportMeta(),
-            storage.getSyncState(),
-          ]);
+        const [
+          storedMovies,
+          storedActivities,
+          storedProfile,
+          films,
+          meta,
+          sync,
+          storedSettings,
+        ] = await Promise.all([
+          storage.getMovies(),
+          storage.getActivities(),
+          storage.getProfile(),
+          storage.getLetterboxdFilms(),
+          storage.getImportMeta(),
+          storage.getSyncState(),
+          storage.getSettings(),
+        ]);
 
         if (cancelled) return;
         if (migration.notice) setMigrationNotice(migration.notice);
@@ -204,6 +228,7 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
         setLetterboxdFilms(films);
         setImportMeta(meta);
         setSyncState(sync);
+        setLastBackupAt(storedSettings.lastBackupAt);
         setTopFourFilms(storedMovies.slice(0, 4));
 
         const latest = storedActivities[0];
@@ -290,38 +315,16 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
     field?.focus({ preventScroll: true });
   }, [studioFocusRequest, activeTab, generatorMode]);
 
-  const previewFilm = useMemo<FilmWithActivity | null>(() => {
-    if (!selectedFilm) return null;
-
-    const baseFilm =
-      generatorMode !== 'single' ||
-      !studioReview ||
-      studioReview.filmKey !== filmKey(selectedFilm) ||
-      previewMatchesFilm(studioReview, selectedFilm)
-        ? selectedFilm
-        : applyReview(
-            selectedFilm,
-            studioReview.preview,
-            studioReview.previewStyle
-          );
-
-    const profileUsername = importedProfile?.username;
-    const filmWithArtwork = {
-      ...baseFilm,
-      movie: withEffectiveArtwork(baseFilm.movie),
-    };
-
-    if (!profileUsername) return filmWithArtwork;
-
-    const { activity } = filmWithArtwork;
-    return {
-      ...filmWithArtwork,
-      activity: {
-        ...activity,
-        letterboxdUsername: activity.letterboxdUsername ?? profileUsername,
-      },
-    };
-  }, [generatorMode, selectedFilm, studioReview, importedProfile]);
+  const previewFilm = useMemo(
+    () =>
+      previewFilmFor({
+        film: selectedFilm,
+        mode: generatorMode,
+        review: studioReview,
+        profileUsername: importedProfile?.username,
+      }),
+    [generatorMode, selectedFilm, studioReview, importedProfile]
+  );
 
   const previewTopFour = useMemo(
     () => topFourFilms.map(withEffectiveArtwork),
@@ -679,6 +682,61 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
     showStatus(`Loaded "${selection.film.movie.title}" into Story Studio.`);
   };
 
+  const handleBackupDownload = async () => {
+    const bundle = await createBackup(storage);
+    downloadJson(backupFileName(), bundle);
+    const savedAt = new Date().toISOString();
+    await storage.saveSettings({ lastBackupAt: savedAt });
+    setLastBackupAt(savedAt);
+  };
+
+  const handleSafetyBackupDownload = async () => {
+    const bundle = await createBackup(storage);
+    downloadJson(safetyBackupFileName(), bundle);
+  };
+
+  const handleRestoreBackup = async (bundle: BackupBundle) => {
+    await restoreBackup(storage, bundle);
+    const [movies, activities, profile, films, meta, sync, settings] =
+      await Promise.all([
+        storage.getMovies(),
+        storage.getActivities(),
+        storage.getProfile(),
+        storage.getLetterboxdFilms(),
+        storage.getImportMeta(),
+        storage.getSyncState(),
+        storage.getSettings(),
+      ]);
+    setMovies(movies);
+    setActivities(activities);
+    setImportedProfile(profile);
+    setLetterboxdFilms(films);
+    setImportMeta(meta);
+    setSyncState(sync);
+    const safetyBackupAt = new Date().toISOString();
+    await storage.saveSettings({ lastBackupAt: safetyBackupAt });
+    setLastBackupAt(safetyBackupAt);
+    setTopFourFilms(movies.slice(0, 4));
+    setSyncError(null);
+    setMatchProgress(null);
+    matchQueueStarted.current = false;
+
+    const template = Object.values(storyTemplates).find(
+      (item) => item.id === settings.defaultTemplateId
+    );
+    if (template) setSelectedTemplate(template);
+
+    const firstActivity = activities[0];
+    const firstMovie = firstActivity
+      ? movies.find((movie) => movie.id === firstActivity.movieId)
+      : undefined;
+    selectFilm(
+      firstActivity && firstMovie
+        ? { movie: firstMovie, activity: firstActivity }
+        : null
+    );
+  };
+
   const hasLibrary = movies.length > 0;
 
   const stripItems: FilmWithActivity[] = useMemo(
@@ -758,6 +816,48 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
     }
   };
 
+  const openImport = useCallback(() => setIsImportModalOpen(true), []);
+  const openLibrary = useCallback(() => setActiveTab('movies'), []);
+  const submitRef = useRef(handleSmartSubmit);
+  useEffect(() => {
+    submitRef.current = handleSmartSubmit;
+  });
+  const submitSmart = useCallback((raw: string) => submitRef.current(raw), []);
+
+  const hero = useMemo(
+    () =>
+      heroMode === 'full' ? (
+        <HomeHero
+          visual={heroVisual}
+          onSubmitUrl={submitSmart}
+          onUploadZip={openImport}
+          onSearchFilm={openLibrary}
+          busy={smartBusy}
+        />
+      ) : (
+        <HomeEmpty
+          heading={heroVisual}
+          subtitle={
+            hasLibrary
+              ? 'Paste a Letterboxd link or search for a film.'
+              : 'No films yet. Paste a link or search for a film.'
+          }
+          onSubmitUrl={submitSmart}
+          onUploadZip={openImport}
+          busy={smartBusy}
+        />
+      ),
+    [
+      heroMode,
+      heroVisual,
+      hasLibrary,
+      smartBusy,
+      submitSmart,
+      openImport,
+      openLibrary,
+    ]
+  );
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const shared = params.get('share') ?? shareTargetInput(window.location.search);
@@ -801,30 +901,13 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
       />
 
       <main className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col gap-10 px-5 pb-24 pt-8 sm:gap-12 sm:px-8 sm:pt-10 md:px-10 md:pb-14">
-          {statusMessage && (
-            <div
-              role="status"
-              className="fixed top-6 right-6 z-50 bg-elev border border-accent text-text px-4 py-3 rounded-md shadow-accent text-sm flex items-center gap-2 animate-fade-in"
-            >
-              <Check className="w-4 h-4 text-accent" aria-hidden="true" />
-              <span>{statusMessage}</span>
-            </div>
-          )}
+          {statusMessage && <StatusToast message={statusMessage} />}
 
           {migrationNotice && (
-            <div
-              role="status"
-              className="flex items-start justify-between gap-4 rounded-sm border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-text"
-            >
-              <span>{migrationNotice}</span>
-              <button
-                type="button"
-                onClick={() => setMigrationNotice(null)}
-                className="shrink-0 text-xs font-medium text-accent hover:underline"
-              >
-                Dismiss
-              </button>
-            </div>
+            <MigrationNotice
+              notice={migrationNotice}
+              onDismiss={() => setMigrationNotice(null)}
+            />
           )}
 
           {activeTab === 'movies' ? (
@@ -841,6 +924,10 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
               }
               isSyncing={isSyncing}
               canSync={Boolean(importedProfile)}
+              lastBackupAt={lastBackupAt}
+              onDownloadBackup={handleBackupDownload}
+              onDownloadSafetyBackup={handleSafetyBackupDownload}
+              onRestoreBackup={handleRestoreBackup}
             />
           ) : activeTab === 'templates' ? (
             <TemplateGalleryView
@@ -866,69 +953,36 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
             />
           ) : (
             <>
-              {heroMode === 'full' ? (
-                <HomeHero
-                  visual={heroVisual}
-                  onSubmitUrl={handleSmartSubmit}
-                  onUploadZip={() => setIsImportModalOpen(true)}
-                  onSearchFilm={() => setActiveTab('movies')}
-                  busy={smartBusy}
-                />
-              ) : (
-                <HomeEmpty
-                  heading={heroVisual}
-                  subtitle={
-                    hasLibrary
-                      ? 'Paste a Letterboxd link or search for a film.'
-                      : 'No films yet. Paste a link or search for a film.'
-                  }
-                  onSubmitUrl={handleSmartSubmit}
-                  onUploadZip={() => setIsImportModalOpen(true)}
-                  busy={smartBusy}
-                />
-              )}
+              {hero}
 
               {syncError && (
-                <div
-                  role="status"
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-line bg-elev/40 px-4 py-2 text-xs text-muted"
-                >
-                  <span>Profile sync failed: {syncError}</span>
-                  <span className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!importedProfile) return;
-                        setSyncError(null);
-                        void syncProfile(importedProfile.username, { silent: true });
-                      }}
-                      className="min-h-9 rounded-sm border border-line px-3 text-xs text-text hover:border-accent"
-                    >
-                      Retry
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSyncError(null)}
-                      className="min-h-9 rounded-sm px-2 text-xs text-muted hover:text-text"
-                    >
-                      Dismiss
-                    </button>
-                  </span>
-                </div>
-              )}
-
-              {(isLibraryLoading || hasLibrary) && (
-                <FilmStrip
-                  items={stripItems}
-                  loading={isLibraryLoading}
-                  onSelect={handleCreateStory}
-                  onViewAll={() => setActiveTab('movies')}
+                <SyncErrorBanner
+                  error={syncError}
+                  onRetry={() => {
+                    if (!importedProfile) return;
+                    setSyncError(null);
+                    void syncProfile(importedProfile.username, { silent: true });
+                  }}
+                  onDismiss={() => setSyncError(null)}
                 />
               )}
+
+              {(isLibraryLoading || hasLibrary) &&
+                (deferredReady ? (
+                  <FilmStrip
+                    items={stripItems}
+                    loading={isLibraryLoading}
+                    onSelect={handleCreateStory}
+                    onViewAll={() => setActiveTab('movies')}
+                  />
+                ) : (
+                  <div className="min-h-[300px]" aria-hidden="true" />
+                ))}
 
               {(hasLibrary || isLibraryLoading) && (
                 <div ref={studioRef}>
-                  {studioVisible || studioFocusRequest > 0 ? (
+                  {studioFocusRequest > 0 ||
+                  (deferredReady && studioVisible) ? (
                     <StoryBuilder
                       generatorMode={generatorMode}
                       onGeneratorModeChange={setGeneratorMode}

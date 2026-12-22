@@ -1,4 +1,5 @@
 import type {
+  BackupData,
   FilmActivity,
   ImportedProfile,
   ImportMeta,
@@ -18,6 +19,7 @@ export interface StoryProject {
 export interface UserSettings {
   theme: "dark" | "light";
   defaultTemplateId: string;
+  lastBackupAt?: string;
 }
 
 export interface IStorageAdapter {
@@ -57,5 +59,6 @@ export interface IStorageAdapter {
   getProjectById(id: string): Promise<StoryProject | null>;
   deleteProject(id: string): Promise<void>;
 
+  replaceAll(data: BackupData): Promise<void>;
   clearAll(): Promise<void>;
 }

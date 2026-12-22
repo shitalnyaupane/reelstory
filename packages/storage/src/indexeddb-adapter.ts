@@ -1,4 +1,5 @@
 import type {
+  BackupData,
   Movie,
   FilmActivity,
   ImportedProfile,
@@ -472,6 +473,50 @@ export class IndexedDbStorageAdapter implements IStorageAdapter {
     await this.clearStore("importMeta");
     await this.clearStore("syncState");
     await this.clearStore("profile");
+  }
+
+  async replaceAll(data: BackupData): Promise<void> {
+    if (this.fallback) return this.fallback.replaceAll(data);
+
+    return new Promise((resolve, reject) => {
+      if (!this.db) return resolve();
+      const stores = [
+        "movies",
+        "activities",
+        "profile",
+        "projects",
+        "letterboxdFilms",
+        "importMeta",
+        "syncState",
+        "settings",
+      ];
+      const tx = this.db.transaction(stores, "readwrite");
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () =>
+        reject(tx.error ?? new Error("Restore transaction aborted."));
+
+      try {
+        for (const name of stores) tx.objectStore(name).clear();
+        const movies = tx.objectStore("movies");
+        for (const movie of data.movies) movies.put(movie);
+        const activities = tx.objectStore("activities");
+        for (const activity of data.activities) activities.put(activity);
+        const letterboxdFilms = tx.objectStore("letterboxdFilms");
+        for (const film of data.letterboxdFilms) letterboxdFilms.put(film);
+        const projects = tx.objectStore("projects");
+        for (const project of data.projects) projects.put(project);
+        if (data.profile) tx.objectStore("profile").put(data.profile);
+        if (data.importMeta) tx.objectStore("importMeta").put(data.importMeta);
+        if (data.syncState) tx.objectStore("syncState").put(data.syncState);
+        if (data.settings) {
+          tx.objectStore("settings").put({ key: "main", ...data.settings });
+        }
+      } catch (error) {
+        tx.abort();
+        reject(error);
+      }
+    });
   }
 
   async clearAll(): Promise<void> {

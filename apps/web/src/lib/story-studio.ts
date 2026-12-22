@@ -1,6 +1,7 @@
 import type { FilmActivity, Movie, ReviewStyle } from "@reelstory/validation";
 import type { FilmWithActivity } from "../data/mockFilms";
 import { fallbackActivityForMovie } from "./film-activity";
+import { withEffectiveArtwork } from "./artwork";
 
 export interface StudioReviewState {
   filmKey: string;
@@ -189,4 +190,37 @@ export function saveReviewForMovie(
   return activities.map((activity) =>
     activity.id === nextActivity.id ? nextActivity : activity,
   );
+}
+
+export function previewFilmFor(input: {
+  film: FilmWithActivity | null;
+  mode: "single" | "top4";
+  review: StudioReviewState | null;
+  profileUsername?: string;
+}): FilmWithActivity | null {
+  const { film, mode, review, profileUsername } = input;
+  if (!film) return null;
+
+  const base =
+    mode !== "single" ||
+    !review ||
+    review.filmKey !== filmKey(film) ||
+    previewMatchesFilm(review, film)
+      ? film
+      : applyReview(film, review.preview, review.previewStyle);
+
+  const withArtwork: FilmWithActivity = {
+    ...base,
+    movie: withEffectiveArtwork(base.movie),
+  };
+  if (!profileUsername) return withArtwork;
+
+  const { activity } = withArtwork;
+  return {
+    ...withArtwork,
+    activity: {
+      ...activity,
+      letterboxdUsername: activity.letterboxdUsername ?? profileUsername,
+    },
+  };
 }

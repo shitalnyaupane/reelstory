@@ -1,7 +1,12 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
-import type { Movie, FilmActivity, TmdbMovie } from '@reelstory/validation';
+import type {
+  BackupBundle,
+  Movie,
+  FilmActivity,
+  TmdbMovie,
+} from '@reelstory/validation';
 import type { FilmWithActivity } from '@/data/mockFilms';
 import { moviePosterUrl, tmdbPosterImageUrl } from '@reelstory/movie-providers';
 import { TmdbClient } from '@reelstory/api-client';
@@ -19,6 +24,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { fallbackActivityForMovie } from '@/lib/film-activity';
+import { DataBackupSection } from '@/components/DataBackupSection';
 import type { SyncOutcome } from '@/components/ImportModal';
 
 interface LibraryViewProps {
@@ -30,6 +36,10 @@ interface LibraryViewProps {
   onSyncRecent?: () => Promise<SyncOutcome>;
   isSyncing?: boolean;
   canSync?: boolean;
+  lastBackupAt?: string;
+  onDownloadBackup: () => Promise<void>;
+  onDownloadSafetyBackup: () => Promise<void>;
+  onRestoreBackup: (bundle: BackupBundle) => Promise<void>;
 }
 
 export function LibraryView({
@@ -41,6 +51,10 @@ export function LibraryView({
   onSyncRecent,
   isSyncing = false,
   canSync = false,
+  lastBackupAt,
+  onDownloadBackup,
+  onDownloadSafetyBackup,
+  onRestoreBackup,
 }: LibraryViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [tmdbYear, setTmdbYear] = useState('');
@@ -184,6 +198,13 @@ export function LibraryView({
 
   return (
     <div className="w-full flex flex-col gap-8 animate-fade-in">
+      <DataBackupSection
+        lastBackupAt={lastBackupAt}
+        onDownloadBackup={onDownloadBackup}
+        onDownloadSafetyBackup={onDownloadSafetyBackup}
+        onRestoreBackup={onRestoreBackup}
+      />
+
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-line pb-6">
         <div>
           <h1 className="font-display text-4xl font-medium leading-[0.98] text-text sm:text-5xl">

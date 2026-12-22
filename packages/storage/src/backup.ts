@@ -59,7 +59,15 @@ export async function createBackup(
       letterboxdFilms,
       importMeta,
       syncState,
-      settings,
+      settings: settings
+        ? {
+            theme: settings.theme,
+            defaultTemplateId: settings.defaultTemplateId,
+            ...(settings.lastBackupAt
+              ? { lastBackupAt: settings.lastBackupAt }
+              : {}),
+          }
+        : null,
       projects,
     },
   };
@@ -105,29 +113,5 @@ export async function restoreBackup(
   adapter: IStorageAdapter,
   bundle: BackupBundle,
 ): Promise<void> {
-  await adapter.replaceMovies(bundle.data.movies);
-  await adapter.replaceActivities(bundle.data.activities);
-  await adapter.clearLetterboxdData();
-
-  if (bundle.data.profile) {
-    await adapter.saveProfile(bundle.data.profile);
-  }
-
-  await adapter.replaceLetterboxdFilms(bundle.data.letterboxdFilms);
-
-  if (bundle.data.importMeta) {
-    await adapter.saveImportMeta(bundle.data.importMeta);
-  }
-
-  if (bundle.data.syncState) {
-    await adapter.saveSyncState(bundle.data.syncState);
-  }
-
-  if (bundle.data.settings) {
-    await adapter.saveSettings(bundle.data.settings);
-  }
-
-  for (const project of bundle.data.projects) {
-    await adapter.saveProject(project);
-  }
+  await adapter.replaceAll(bundle.data);
 }

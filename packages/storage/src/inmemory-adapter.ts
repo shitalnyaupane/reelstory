@@ -1,4 +1,5 @@
 import type {
+  BackupData,
   Movie,
   FilmActivity,
   ImportedProfile,
@@ -73,6 +74,31 @@ export class InMemoryStorageAdapter implements IStorageAdapter {
 
   async clearProfile(): Promise<void> {
     this.profile = null;
+  }
+
+  async replaceAll(data: BackupData): Promise<void> {
+    const movies = new Map(data.movies.map((movie) => [movie.id, movie]));
+    const activities = new Map(
+      data.activities.map((activity) => [activity.id, activity]),
+    );
+    const letterboxdFilms = new Map(
+      data.letterboxdFilms.map((film) => [film.key, film]),
+    );
+    const projects = new Map(
+      data.projects.map((project) => [project.id, project]),
+    );
+    const settings: UserSettings = data.settings
+      ? { ...data.settings }
+      : { theme: "dark", defaultTemplateId: "noir" };
+
+    this.movies = movies;
+    this.activities = activities;
+    this.letterboxdFilms = letterboxdFilms;
+    this.projects = projects;
+    this.profile = data.profile;
+    this.importMeta = data.importMeta;
+    this.syncState = data.syncState;
+    this.settings = settings;
   }
 
   async saveLetterboxdFilms(films: LetterboxdFilmRecord[]): Promise<void> {

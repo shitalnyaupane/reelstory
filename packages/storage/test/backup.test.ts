@@ -160,6 +160,7 @@ const syncState: LetterboxdSyncState = {
 const settings: UserSettings = {
   theme: "light",
   defaultTemplateId: "editorial",
+  lastBackupAt: "2026-01-03T00:00:00.000Z",
 };
 
 const document: StoryDocument = {
@@ -291,5 +292,66 @@ describe("backup export and import", () => {
       () => parseBackup({ ...backup, version: BACKUP_VERSION + 1 }),
       "unsupported_version",
     );
+  });
+
+  it("replaces every store and clears stale data", async () => {
+    const source = new InMemoryStorageAdapter();
+    await seed(source);
+    const backup = parseBackup(
+      JSON.stringify(await createBackup(source, { now })),
+    );
+
+    const target = new InMemoryStorageAdapter();
+    await target.saveMovies([{ ...movies[0]!, id: "stale", title: "Stale" }]);
+    await target.saveProfile({ ...profile, username: "stale" });
+    await target.saveProject({ ...project, id: "stale-project" });
+
+    await restoreBackup(target, backup);
+
+    expect(await target.getMovies()).toEqual(await source.getMovies());
+    expect((await target.getProfile())?.username).toBe("tester");
+    expect((await target.getProjects()).map((item) => item.id)).toEqual([
+      "project-1",
+    ]);
+  });
+
+  it("keeps existing data when the restore fails", async () => {
+    const source = new InMemoryStorageAdapter();
+    await seed(source);
+    const backup = parseBackup(
+      JSON.stringify(await createBackup(source, { now })),
+    );
+
+    const target = new InMemoryStorageAdapter();
+    await seed(target);
+    const moviesBefore = await target.getMovies();
+    const activitiesBefore = await target.getActivities();
+
+    target.replaceAll = async () => {
+      throw new Error("restore failed");
+    };
+
+    await expect(restoreBackup(target, backup)).rejects.toThrow(
+      "restore failed",
+    );
+    expect(await target.getMovies()).toEqual(moviesBefore);
+    expect(await target.getActivities()).toEqual(activitiesBefore);
+  });
+
+  it("never includes non-user settings in a backup", async () => {
+    const adapter = new InMemoryStorageAdapter();
+    await adapter.saveSettings({
+      theme: "light",
+      defaultTemplateId: "noir",
+      tmdbApiKey: "SECRET",
+    } as UserSettings);
+
+    const backup = await createBackup(adapter, { now });
+
+    expect(JSON.stringify(backup)).not.toContain("SECRET");
+    expect(backup.data.settings).toEqual({
+      theme: "light",
+      defaultTemplateId: "noir",
+    });
   });
 });

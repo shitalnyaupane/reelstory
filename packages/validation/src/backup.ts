@@ -14,6 +14,7 @@ import {
 export const BackupSettingsSchema = z.object({
   theme: z.enum(["dark", "light"]),
   defaultTemplateId: z.string().min(1),
+  lastBackupAt: z.string().optional(),
 });
 
 export type BackupSettings = z.infer<typeof BackupSettingsSchema>;

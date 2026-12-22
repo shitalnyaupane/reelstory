@@ -10,7 +10,8 @@
   },
   "scripts": {
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "fixtures:generate": "node scripts/generate-synthetic-export.mjs"
   },
   "dependencies": {
     "@reelstory/validation": "workspace:*",
