@@ -150,7 +150,7 @@ function LayoutSchematic({ id }: { id: string }) {
         <span className={`${bar} h-[3px] w-full`} />
         <span className={`${bar} h-[3px] w-11/12`} />
         <span className={`${bar} h-[3px] w-3/4`} />
-        <span className="mt-1 block h-[3px] w-1/3 rounded-[2px] bg-accent/60" />
+        <span className="mt-1 block h-[3px] w-1/3 rounded-[2px] bg-accent-text/60" />
       </span>
     );
   }
@@ -350,15 +350,15 @@ export function StoryBuilder({
     <div
       role="group"
       aria-label="Story mode"
-      className="inline-flex items-center gap-1 self-start rounded-sm border border-line bg-surface p-1"
+      className="inline-flex items-center gap-1 self-start rounded-sm border border-control-line bg-surface p-1"
     >
       <button
         type="button"
         aria-pressed={generatorMode === 'single'}
         onClick={() => onGeneratorModeChange('single')}
-        className={`min-h-11 rounded-sm px-4 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+        className={`min-h-11 rounded-sm px-4 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-accent-text ${
           generatorMode === 'single'
-            ? 'bg-accent font-semibold text-on-accent'
+            ? 'bg-accent-soft font-semibold text-accent-text'
             : 'text-muted hover:text-text'
         }`}
       >
@@ -368,9 +368,9 @@ export function StoryBuilder({
         type="button"
         aria-pressed={generatorMode === 'top4'}
         onClick={() => onGeneratorModeChange('top4')}
-        className={`min-h-11 rounded-sm px-4 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+        className={`min-h-11 rounded-sm px-4 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-accent-text ${
           generatorMode === 'top4'
-            ? 'bg-accent font-semibold text-on-accent'
+            ? 'bg-accent-soft font-semibold text-accent-text'
             : 'text-muted hover:text-text'
         }`}
       >
@@ -398,10 +398,10 @@ export function StoryBuilder({
               aria-pressed={active}
               aria-label={`${template.name} palette, ${template.bestFor}`}
               onClick={() => onTemplateChange(template)}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-sm border-2 px-3.5 py-2 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-sm border-2 px-3.5 py-2 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text ${
                 active
-                  ? 'border-accent bg-accent-soft text-text'
-                  : 'border-line bg-surface text-muted hover:border-muted hover:text-text'
+                  ? 'border-accent-text bg-accent-soft text-text'
+                  : 'border-control-line bg-surface text-muted hover:border-muted hover:text-text'
               }`}
             >
               <span
@@ -443,17 +443,17 @@ export function StoryBuilder({
               }
             />
           ) : (
-            <div className="flex aspect-[9/16] w-full max-w-[400px] flex-col justify-between rounded-sm border border-line bg-surface/50 p-5">
+            <div className="rs-violet-panel flex aspect-[9/16] w-full max-w-[400px] flex-col justify-between rounded-sm border border-line p-5">
               <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
                 <Clapperboard
-                  className="h-5 w-5 text-muted"
+                  className="h-5 w-5 text-text-soft"
                   aria-hidden="true"
                 />
-                <p className="text-[13px] text-muted">
+                <p className="text-[13px] text-text-soft">
                   Your 9:16 story preview appears here
                 </p>
               </div>
-              <span className="font-mono text-[11px] text-muted tabular-nums">
+              <span className="font-mono text-[11px] text-text-soft tabular-nums">
                 1080 × 1920
               </span>
             </div>
@@ -465,7 +465,7 @@ export function StoryBuilder({
         <div className="hidden min-w-0 lg:block">
           <h2
             id="story-studio-heading"
-            className="font-display text-4xl font-medium leading-[0.98] tracking-[-0.01em] text-text xl:text-5xl"
+            className="font-display text-4xl font-medium leading-[1.02] tracking-[-0.025em] text-text xl:text-5xl"
           >
             {title}
           </h2>
@@ -530,9 +530,9 @@ export function StoryBuilder({
                 aria-controls="studio-panel"
                 tabIndex={active ? 0 : -1}
                 onClick={() => onTabChange(tab.id)}
-                className={`min-h-11 border-b-2 px-4 text-sm transition-colors first:pl-0 focus-visible:outline-2 focus-visible:outline-accent ${
+                className={`min-h-11 border-b-2 px-4 text-sm transition-colors first:pl-0 focus-visible:outline-2 focus-visible:outline-accent-text ${
                   active
-                    ? 'border-accent font-medium text-text'
+                    ? 'border-accent-text font-medium text-text'
                     : 'border-transparent text-muted hover:text-text'
                 }`}
               >
@@ -564,13 +564,13 @@ export function StoryBuilder({
                         onClick={() =>
                           onSingleLayoutChange(layout.id as SingleFilmLayout)
                         }
-                        className="group flex flex-col items-start gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+                        className="group flex flex-col items-start gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-text"
                       >
                         <span
                           className={`flex aspect-[9/12] w-full overflow-hidden rounded-sm border-2 p-2.5 transition-colors ${
                             active
-                              ? 'border-accent bg-accent-soft'
-                              : 'border-line bg-surface group-hover:border-muted'
+                              ? 'border-accent-text bg-accent-soft'
+                              : 'border-control-line bg-surface group-hover:border-muted'
                           }`}
                         >
                           <LayoutSchematic id={layout.id} />
@@ -578,7 +578,7 @@ export function StoryBuilder({
                         <span
                           className={`text-[13px] leading-tight transition-colors ${
                             active
-                              ? 'font-medium text-accent'
+                              ? 'font-medium text-accent-text'
                               : 'text-muted group-hover:text-text'
                           }`}
                         >
@@ -600,7 +600,7 @@ export function StoryBuilder({
                     <button
                       type="button"
                       onClick={onOpenTopFourPicker}
-                      className="min-h-11 rounded-pill border border-line px-4 text-sm text-text transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+                      className="min-h-11 rounded-pill border border-control-line px-4 text-sm text-text transition-colors hover:border-accent-text hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent-text"
                     >
                       Customize 4 slots
                     </button>
@@ -714,7 +714,7 @@ export function StoryBuilder({
                 <div>
                   <h3 className="text-xs text-muted">Selected palette</h3>
                   <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <span className="font-display text-2xl font-medium leading-none text-text">
+                    <span className="font-display text-2xl font-semibold leading-none text-text">
                       {selectedTemplate.name}
                     </span>
                     <span className="text-xs text-muted">
@@ -816,9 +816,9 @@ export function StoryBuilder({
                 aria-controls="studio-panel"
                 tabIndex={active ? 0 : -1}
                 onClick={() => onTabChange(tab.id)}
-                className={`min-h-11 rounded-sm px-1 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+                className={`min-h-11 rounded-sm px-1 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-accent-text ${
                   active
-                    ? 'bg-accent font-semibold text-on-accent'
+                    ? 'bg-accent-soft font-semibold text-accent-text'
                     : 'text-muted hover:text-text'
                 }`}
               >

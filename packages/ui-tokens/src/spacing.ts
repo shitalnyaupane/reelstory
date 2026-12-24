@@ -20,6 +20,6 @@ export const spacing = {
     level0: "none",
     level1: "0 24px 40px -12px rgba(0, 0, 0, 0.7)",
     level2: "0 40px 80px -20px rgba(0, 0, 0, 0.65)",
-    accentGlow: "0 10px 30px -8px var(--accent)",
+    accentGlow: "none",
   },
 } as const;

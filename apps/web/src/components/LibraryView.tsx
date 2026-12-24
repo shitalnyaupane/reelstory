@@ -222,7 +222,7 @@ export function LibraryView({
             disabled={!canSync || isSyncing || !onSyncRecent}
             title={canSync ? 'Sync recent Letterboxd activity' : 'Connect a Letterboxd profile to sync recent events'}
             aria-busy={isSyncing}
-            className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-line px-4 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-control-line px-4 text-sm font-medium text-text transition-colors hover:border-accent-text hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent-text disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSyncing ? (
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -234,7 +234,7 @@ export function LibraryView({
 
           <button
             onClick={onOpenImport}
-            className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-line px-4 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+            className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-control-line px-4 text-sm font-medium text-text transition-colors hover:border-accent-text hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent-text"
           >
             <Film className="w-4 h-4" />
             <span>Import More Films</span>
@@ -287,9 +287,9 @@ export function LibraryView({
                 key={cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
                 aria-pressed={isActive}
-                className={`inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+                className={`inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent-text ${
                   isActive
-                    ? 'border-accent font-medium text-text'
+                    ? 'border-accent-text font-medium text-text'
                     : 'border-transparent text-muted hover:text-text'
                 }`}
               >
@@ -317,7 +317,7 @@ export function LibraryView({
                   setSearchQuery(e.target.value);
                   setTmdbPage(1);
                 }}
-                className="min-h-11 w-full rounded-sm border border-line bg-surface pl-9 pr-4 text-sm text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="min-h-11 w-full rounded-sm border border-control-line bg-surface pl-9 pr-4 text-sm text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
               />
             </span>
           </label>
@@ -336,12 +336,12 @@ export function LibraryView({
                 setTmdbYear(event.target.value);
                 setTmdbPage(1);
               }}
-              className="min-h-11 w-full rounded-sm border border-line bg-surface px-3 text-sm text-text sm:w-36"
+              className="min-h-11 w-full rounded-sm border border-control-line bg-surface px-3 text-sm text-text sm:w-36"
             />
           </label>
 
-          <div className="flex min-h-11 shrink-0 items-center gap-2 rounded-sm border border-line bg-surface px-3 text-xs text-muted">
-            <SlidersHorizontal className="h-3.5 w-3.5 text-accent" />
+          <div className="flex min-h-11 shrink-0 items-center gap-2 rounded-sm border border-control-line bg-surface px-3 text-xs text-muted">
+            <SlidersHorizontal className="h-3.5 w-3.5 text-accent-text" />
             <label htmlFor="library-sort" className="text-xs text-muted">
               Sort
             </label>
@@ -379,7 +379,7 @@ export function LibraryView({
             </p>
           )}
           {tmdbSearchState === 'error' && (
-            <p role="alert" className="border border-red-800 bg-red-950/30 p-4 text-sm text-red-100">
+            <p role="alert" className="rounded-sm border border-error/40 bg-error/10 p-4 text-sm text-error">
               {tmdbSearchError}
             </p>
           )}
@@ -389,7 +389,7 @@ export function LibraryView({
             </p>
           )}
           {tmdbAddError && (
-            <p role="alert" className="border border-red-800 bg-red-950/30 p-4 text-sm text-red-100">
+            <p role="alert" className="rounded-sm border border-error/40 bg-error/10 p-4 text-sm text-error">
               {tmdbAddError}
             </p>
           )}
@@ -403,7 +403,7 @@ export function LibraryView({
                     key={movie.tmdbId}
                     className="flex min-w-0 gap-4 border-b border-line pb-4"
                   >
-                    <div className="h-[96px] w-16 shrink-0 overflow-hidden rounded-sm border border-rule bg-elev">
+                    <div className="h-[96px] w-16 shrink-0 overflow-hidden rounded-sm border border-line bg-elev">
                       {posterUrl ? (
                         <img
                           src={posterUrl}
@@ -435,7 +435,7 @@ export function LibraryView({
                         type="button"
                         disabled={alreadyAdded || addingTmdbId === movie.tmdbId}
                         onClick={() => handleAddTmdbMovie(movie)}
-                        className="mt-auto min-h-11 rounded-sm border border-accent px-3 text-xs font-semibold text-accent hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="mt-auto min-h-11 rounded-sm border border-accent-text px-3 text-xs font-semibold text-accent-text hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {alreadyAdded
                           ? 'In library'
@@ -455,7 +455,7 @@ export function LibraryView({
                 type="button"
                 onClick={() => setTmdbPage((page) => Math.max(1, page - 1))}
                 disabled={tmdbPage <= 1}
-                className="min-h-11 rounded-sm border border-line px-4 text-sm text-text hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-11 rounded-sm border border-control-line px-4 text-sm text-text hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Previous
               </button>
@@ -466,7 +466,7 @@ export function LibraryView({
                 type="button"
                 onClick={() => setTmdbPage((page) => Math.min(tmdbTotalPages, page + 1))}
                 disabled={tmdbPage >= tmdbTotalPages}
-                className="min-h-11 rounded-sm border border-line px-4 text-sm text-text hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-11 rounded-sm border border-control-line px-4 text-sm text-text hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Next
               </button>
@@ -517,7 +517,7 @@ export function LibraryView({
                         setSelectedMovieForHistory(movie);
                       }}
                       title={`Watched ${watchCount} times. View history.`}
-                      className="absolute top-2 right-2 px-2 py-0.5 rounded-pill bg-elev/90 border border-line text-accent font-mono text-[10px] font-semibold flex items-center gap-1 backdrop-blur-sm hover:scale-105 transition-transform"
+                      className="absolute top-2 right-2 px-2 py-0.5 rounded-pill bg-elev/90 border border-control-line text-accent-text font-mono text-[10px] font-semibold flex items-center gap-1 backdrop-blur-sm hover:scale-105 transition-transform"
                     >
                       <History className="w-3 h-3" />
                       <span>{watchCount}×</span>
@@ -529,7 +529,7 @@ export function LibraryView({
                       <button
                         type="button"
                         onClick={() => onSelectFilmForStory({ movie, activity: latestAct })}
-                        className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill bg-accent py-2 text-xs font-semibold text-on-accent shadow-accent transition-colors hover:bg-accent-hover"
+                        className="rs-primary w-full"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         <span>Create Story</span>
@@ -545,7 +545,7 @@ export function LibraryView({
                             );
                             setTmdbPage(1);
                           }}
-                          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill border border-line bg-bg/90 py-2 text-xs font-medium text-text backdrop-blur-sm transition-colors hover:border-accent hover:text-accent"
+                          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill border border-control-line bg-bg/90 py-2 text-xs font-medium text-text backdrop-blur-sm transition-colors hover:border-accent-text hover:text-accent-text"
                         >
                           <Search className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Find on TMDB</span>
@@ -556,14 +556,14 @@ export function LibraryView({
                 </div>
 
                 <div className="mt-3 flex min-w-0 flex-col gap-1">
-                  <h4 className="truncate font-display text-xl leading-tight text-text transition-colors group-hover:text-accent">
+                  <h4 className="truncate font-display text-xl leading-tight text-text transition-colors group-hover:text-accent-text">
                     {movie.title}
                   </h4>
                   <div className="flex items-center justify-between text-xs font-mono text-muted">
                     <span>{movie.releaseYear ?? 'Year unavailable'}</span>
                     {latestAct.rating && (
-                      <div className="flex items-center gap-1 text-accent font-medium">
-                        <Star className="w-3 h-3 fill-accent" />
+                      <div className="flex items-center gap-1 text-accent-text font-medium">
+                        <Star className="w-3 h-3 fill-accent-text" />
                         <span>{latestAct.rating.toFixed(1)}</span>
                       </div>
                     )}
@@ -605,8 +605,10 @@ export function LibraryView({
                 </p>
               </div>
               <button
+                type="button"
+                aria-label="Close watch history"
                 onClick={() => setSelectedMovieForHistory(null)}
-                className="p-1.5 rounded-sm text-muted hover:text-text hover:bg-elev"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent-text"
               >
                 ✕
               </button>
@@ -616,21 +618,21 @@ export function LibraryView({
               {(activitiesByMovieId.get(selectedMovieForHistory.id) || []).map((act) => (
                 <div
                   key={act.id}
-                  className="flex flex-col gap-2 border-l-2 border-accent/30 py-2 pl-4"
+                  className="flex flex-col gap-2 border-l-2 border-accent-text/30 py-2 pl-4"
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs text-text font-semibold flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-accent" />
+                      <Calendar className="w-3.5 h-3.5 text-accent-text" />
                       <span>{act.watchedDate || act.loggedDate.slice(0, 10)}</span>
                       {act.isRewatch && (
-                        <span className="text-[10px] text-accent px-1.5 py-0.2 rounded bg-accent/15">
+                        <span className="text-[10px] text-accent-text px-1.5 py-0.2 rounded bg-accent-soft">
                           Rewatch
                         </span>
                       )}
                     </span>
                     {act.rating && (
-                      <div className="flex items-center gap-1 text-accent font-mono text-xs font-semibold">
-                        <Star className="w-3 h-3 fill-accent" />
+                      <div className="flex items-center gap-1 text-accent-text font-mono text-xs font-semibold">
+                        <Star className="w-3 h-3 fill-accent-text" />
                         <span>{act.rating.toFixed(1)}</span>
                       </div>
                     )}
@@ -650,7 +652,7 @@ export function LibraryView({
                         onSelectFilmForStory({ movie: selectedMovieForHistory, activity: act });
                         setSelectedMovieForHistory(null);
                       }}
-                      className="inline-flex min-h-11 items-center gap-1 rounded-sm bg-accent px-3 text-xs font-semibold text-on-accent transition-colors hover:bg-accent-hover"
+                      className="rs-primary"
                     >
                       <Sparkles className="w-3 h-3" />
                       <span>Use this watch</span>

@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Turn your Letterboxd diary into cinematic story cards. Local-first, no watermarks.",
     start_url: "/",
     display: "standalone",
-    background_color: "#F6F2EA",
-    theme_color: "#F6F2EA",
+    background_color: "#FFFFFF",
+    theme_color: "#16171D",
     icons: [
       {
         src: "/icons/icon-192.png",

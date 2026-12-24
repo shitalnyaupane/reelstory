@@ -40,7 +40,7 @@ export function HeroPosterArc({ posters }: HeroPosterArcProps) {
               transform: `rotate(${slot.rotate}deg) translateY(${slot.y}px)`,
             }}
           >
-            <div className="aspect-[2/3] overflow-hidden rounded-sm border border-rule bg-surface shadow-level1">
+            <div className="aspect-[2/3] overflow-hidden rounded-sm border border-line bg-surface shadow-level1">
               {poster &&
                 (isCenter ? (
                   <Image

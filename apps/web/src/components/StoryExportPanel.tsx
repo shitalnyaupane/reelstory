@@ -102,7 +102,7 @@ export function StoryExportPanel({
               disabled={disabled}
               aria-busy={busy}
               aria-label={modeAriaLabels[mode]}
-              className="group flex min-h-12 items-center justify-between gap-3 py-3 text-left text-sm text-text transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
+              className="group flex min-h-12 items-center justify-between gap-3 py-3 text-left text-sm text-text transition-colors hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span>{busy ? "Preparing…" : modeLabels[mode]}</span>
@@ -119,7 +119,7 @@ export function StoryExportPanel({
                 />
               ) : (
                 <Download
-                  className="h-4 w-4 shrink-0 text-muted transition-colors group-hover:text-accent"
+                  className="h-4 w-4 shrink-0 text-muted transition-colors group-hover:text-accent-text"
                   aria-hidden="true"
                 />
               )}
@@ -157,8 +157,8 @@ export function StoryExportPanel({
                 key={value}
                 className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-sm border px-3 text-sm transition-colors ${
                   stickerFormat === value
-                    ? "border-accent bg-accent-soft text-text"
-                    : "border-line text-muted hover:border-muted"
+                    ? "border-accent-text bg-accent-soft text-text"
+                    : "border-control-line text-muted hover:border-muted"
                 }`}
               >
                 <input
@@ -188,7 +188,7 @@ export function StoryExportPanel({
       {message && (
         <p
           role="status"
-          className="border-l-2 border-accent pl-3 text-sm text-text"
+          className="border-l-2 border-accent-text pl-3 text-sm text-text"
         >
           {message}
         </p>

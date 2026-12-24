@@ -327,7 +327,7 @@ export function ImportModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill border border-line bg-elev text-muted transition-colors hover:border-muted hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill border border-control-line bg-elev text-muted transition-colors hover:border-muted hover:text-text focus-visible:outline-2 focus-visible:outline-accent-text"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -361,9 +361,9 @@ export function ImportModal({
               setActiveTab('export');
               resetMessages();
             }}
-            className={`-mb-px min-h-12 border-b-2 px-1 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+            className={`-mb-px min-h-12 border-b-2 px-1 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-text ${
               activeTab === 'export'
-                ? 'border-accent text-text'
+                ? 'border-accent-text text-text'
                 : 'border-transparent text-muted hover:text-text'
             }`}
           >
@@ -380,9 +380,9 @@ export function ImportModal({
               setActiveTab('profile');
               resetMessages();
             }}
-            className={`-mb-px min-h-12 border-b-2 px-1 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+            className={`-mb-px min-h-12 border-b-2 px-1 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-text ${
               activeTab === 'profile'
-                ? 'border-accent text-text'
+                ? 'border-accent-text text-text'
                 : 'border-transparent text-muted hover:text-text'
             }`}
           >
@@ -412,10 +412,10 @@ export function ImportModal({
                 const files = [...(event.dataTransfer.files ?? [])];
                 if (files.length > 0 && !busy) void handleFiles(files);
               }}
-              className={`flex flex-col items-center justify-center gap-3 rounded-sm border border-dashed p-6 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:p-8 ${
+              className={`flex flex-col items-center justify-center gap-3 rounded-sm border border-dashed p-6 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text sm:p-8 ${
                 dragging
-                  ? 'border-accent bg-accent-soft'
-                  : 'border-line bg-elev/30 hover:border-accent'
+                  ? 'border-accent-text bg-accent-soft'
+                  : 'border-control-line bg-elev/30 hover:border-accent-text'
               } ${busy ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
             >
               <input
@@ -431,7 +431,7 @@ export function ImportModal({
                 disabled={busy}
                 tabIndex={-1}
               />
-              <span className="flex h-11 w-11 items-center justify-center text-accent">
+              <span className="flex h-11 w-11 items-center justify-center text-accent-text">
                 {busy ? (
                   <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
                 ) : (
@@ -454,7 +454,7 @@ export function ImportModal({
                   event.stopPropagation();
                   fileInputRef.current?.click();
                 }}
-                className="inline-flex min-h-11 items-center gap-2 rounded-pill bg-accent px-5 text-sm font-semibold text-on-accent shadow-accent transition-colors hover:bg-accent-hover disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="rs-primary"
               >
                 <UploadCloud className="h-4 w-4" aria-hidden="true" />
                 <span>Choose ZIP file</span>
@@ -463,7 +463,7 @@ export function ImportModal({
 
             <div className="flex items-start gap-3 rounded-sm border border-line bg-elev/30 px-4 py-3 text-xs leading-relaxed text-muted">
               <Info
-                className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+                className="mt-0.5 h-4 w-4 shrink-0 text-accent-text"
                 aria-hidden="true"
               />
               <span>
@@ -472,7 +472,7 @@ export function ImportModal({
                   href="https://letterboxd.com/settings/data/"
                   target="_blank"
                   rel="noreferrer"
-                  className="font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+                  className="font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-accent-text"
                 >
                   letterboxd.com/settings/data/
                 </a>{' '}
@@ -511,7 +511,7 @@ export function ImportModal({
                 <button
                   type="button"
                   onClick={handleCancel}
-                  className="min-h-11 rounded-sm border border-line px-3 text-xs text-text hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
+                  className="min-h-11 rounded-sm border border-control-line px-3 text-xs text-text hover:border-accent-text focus-visible:outline-2 focus-visible:outline-accent-text"
                 >
                   Cancel
                 </button>
@@ -540,7 +540,7 @@ export function ImportModal({
                   className="h-2 w-full overflow-hidden rounded-pill bg-line"
                 >
                   <span
-                    className="block h-full rounded-pill bg-accent transition-[width] duration-300"
+                    className="block h-full rounded-pill bg-accent-text transition-[width] duration-300"
                     style={{ width: `${matchPercent ?? 0}%` }}
                   />
                 </div>
@@ -626,7 +626,7 @@ export function ImportModal({
           >
             <div className="flex items-start gap-3 rounded-sm border border-line bg-elev/30 px-4 py-3 text-xs leading-relaxed text-muted">
               <Info
-                className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+                className="mt-0.5 h-4 w-4 shrink-0 text-accent-text"
                 aria-hidden="true"
               />
               <span>
@@ -651,12 +651,12 @@ export function ImportModal({
                   value={profileInput}
                   onChange={(event) => setProfileInput(event.target.value)}
                   disabled={isSyncing}
-                  className="min-h-12 flex-1 rounded-sm border border-line bg-elev px-4 py-3 text-sm text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+                  className="min-h-12 flex-1 rounded-sm border border-control-line bg-elev px-4 py-3 text-sm text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text disabled:opacity-60"
                 />
                 <button
                   type="submit"
                   disabled={isSyncing || !profileInput.trim()}
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-accent px-6 text-sm font-semibold text-on-accent shadow-accent transition-colors hover:bg-accent-hover disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  className="rs-primary"
                 >
                   {isSyncing ? (
                     <>
@@ -724,7 +724,7 @@ export function ImportModal({
                 onClick={() => {
                   if (lastAttempt) void runSync(lastAttempt);
                 }}
-                className="min-h-11 rounded-sm border border-error/40 px-3 text-[11px] font-semibold hover:bg-error/10 focus-visible:outline-2 focus-visible:outline-accent"
+                className="min-h-11 rounded-sm border border-error px-3 text-[11px] font-semibold hover:bg-error/10 focus-visible:outline-2 focus-visible:outline-accent-text"
               >
                 Retry
               </button>
@@ -738,7 +738,7 @@ export function ImportModal({
               <button
                 type="button"
                 onClick={() => setConfirmingClear(true)}
-                className="inline-flex min-h-11 items-center gap-2 rounded-sm text-xs text-muted transition-colors hover:text-error focus-visible:outline-2 focus-visible:outline-accent"
+                className="inline-flex min-h-11 items-center gap-2 rounded-sm text-xs text-muted transition-colors hover:text-error focus-visible:outline-2 focus-visible:outline-accent-text"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Clear imported data
@@ -770,7 +770,7 @@ export function ImportModal({
                     type="button"
                     disabled={isClearing}
                     onClick={() => void handleClear()}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-pill bg-error px-4 text-xs font-semibold text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-pill bg-error-fill px-4 text-sm font-medium text-on-accent disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent-text"
                   >
                     {isClearing ? (
                       <Loader2
@@ -785,7 +785,7 @@ export function ImportModal({
                   <button
                     type="button"
                     onClick={() => setConfirmingClear(false)}
-                    className="min-h-11 rounded-pill border border-line px-4 text-xs text-text hover:border-muted focus-visible:outline-2 focus-visible:outline-accent"
+                    className="min-h-11 rounded-pill border border-control-line px-4 text-xs text-text hover:border-muted focus-visible:outline-2 focus-visible:outline-accent-text"
                   >
                     Cancel
                   </button>

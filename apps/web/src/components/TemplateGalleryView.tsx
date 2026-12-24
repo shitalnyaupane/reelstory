@@ -118,7 +118,7 @@ export function TemplateGalleryView({
         <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-4">
           {cinematicLayouts.map((layout) => (
             <article key={layout.id} className="group flex min-w-0 flex-col">
-              <div className="aspect-[9/16] max-h-72 overflow-hidden border border-rule bg-surface transition-transform duration-300 ease-out group-hover:-translate-y-1">
+              <div className="aspect-[9/16] max-h-72 overflow-hidden border border-line bg-surface transition-transform duration-300 ease-out group-hover:-translate-y-1">
                 <LayoutThumb layout={layout} />
               </div>
               <div className="mt-4 flex flex-1 flex-col items-start gap-3">
@@ -132,7 +132,7 @@ export function TemplateGalleryView({
                   type="button"
                   onClick={() => onSelectLayout(layout)}
                   aria-pressed={selectedLayoutId === layout.id}
-                  className="mt-auto min-h-11 w-full border-b border-line pb-2 text-left text-sm text-accent transition-colors hover:border-accent"
+                  className="mt-auto min-h-11 w-full border-b border-line pb-2 text-left text-sm text-accent-text transition-colors hover:border-accent-text"
                 >
                   {selectedLayoutId === layout.id
                     ? 'Selected, back to studio'
@@ -182,7 +182,7 @@ export function TemplateGalleryView({
                   type="button"
                   onClick={() => onSelect(template)}
                   aria-pressed={selectedTemplateId === template.id}
-                  className="mt-auto min-h-11 w-full border-b border-line pb-2 text-left text-sm text-accent transition-colors hover:border-accent"
+                  className="mt-auto min-h-11 w-full border-b border-line pb-2 text-left text-sm text-accent-text transition-colors hover:border-accent-text"
                 >
                   {selectedTemplateId === template.id
                     ? 'Selected, back to studio'

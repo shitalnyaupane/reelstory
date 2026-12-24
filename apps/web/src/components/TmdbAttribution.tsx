@@ -13,7 +13,7 @@ export function TmdbAttribution() {
         </h2>
         <a
           href="https://www.themoviedb.org"
-          className="inline-flex min-h-11 w-fit items-center rounded-sm focus-visible:outline-2 focus-visible:outline-accent"
+          className="inline-flex min-h-11 w-fit items-center rounded-sm focus-visible:outline-2 focus-visible:outline-accent-text"
           aria-label="The Movie Database (TMDB)"
         >
           <img src="/tmdb-logo.svg" alt="TMDB" width={100} height={13} />

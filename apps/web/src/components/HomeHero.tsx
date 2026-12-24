@@ -41,14 +41,14 @@ export function HomeEmpty({ heading, subtitle, discovery }: HomeEmptyProps) {
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] lg:items-start lg:gap-14">
         <div className="flex flex-col gap-4">{discovery}</div>
 
-        <div className="flex aspect-[9/16] w-full max-w-[400px] flex-col justify-between rounded-md border border-line bg-surface/50 p-5">
+        <div className="rs-violet-panel flex aspect-[9/16] w-full max-w-[400px] flex-col justify-between rounded-md border border-line p-5">
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-            <Clapperboard className="h-5 w-5 text-muted" aria-hidden="true" />
-            <p className="text-[13px] text-muted">
+            <Clapperboard className="h-5 w-5 text-text-soft" aria-hidden="true" />
+            <p className="text-[13px] text-text-soft">
               Your 9:16 story preview appears here
             </p>
           </div>
-          <span className="font-mono text-[11px] text-muted">1080 x 1920</span>
+          <span className="font-mono text-[11px] text-text-soft">1080 x 1920</span>
         </div>
       </div>
     </section>

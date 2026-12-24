@@ -161,7 +161,7 @@ export function DataBackupSection({
           type="button"
           onClick={() => void handleDownload()}
           disabled={downloading}
-          className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-line px-4 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-control-line px-4 text-sm font-medium text-text transition-colors hover:border-accent-text hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent-text disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Download className="h-4 w-4" aria-hidden="true" />
           <span>{downloading ? 'Preparing…' : 'Download backup'}</span>
@@ -171,7 +171,7 @@ export function DataBackupSection({
           ref={restoreButtonRef}
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-line px-4 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+          className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-control-line px-4 text-sm font-medium text-text transition-colors hover:border-accent-text hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent-text"
         >
           <Upload className="h-4 w-4" aria-hidden="true" />
           <span>Restore backup</span>
@@ -280,7 +280,7 @@ export function DataBackupSection({
                 type="button"
                 onClick={() => setPending(null)}
                 disabled={restoring}
-                className="min-h-11 rounded-sm border border-line px-4 text-sm text-text transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
+                className="min-h-11 rounded-sm border border-control-line px-4 text-sm text-text transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-accent-text disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -288,7 +288,7 @@ export function DataBackupSection({
                 type="button"
                 onClick={() => void handleRestore()}
                 disabled={restoring}
-                className="min-h-11 rounded-pill bg-accent px-5 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+                className="rs-primary"
               >
                 {restoring ? 'Restoring…' : 'Replace everything'}
               </button>

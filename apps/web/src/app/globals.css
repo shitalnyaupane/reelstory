@@ -1,5 +1,4 @@
-/* Hallmark · checked: 2026-12-13 · genre: editorial · scope: app · redesign: full
- * floor: 0 FAIL · custom direction (Projection Room) · v2.0.0 */
+/* ReelStory · Vite-derived violet palette and typography */
 @import '@reelstory/ui-tokens/tokens.css';
 
 @tailwind base;
@@ -7,6 +6,29 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --rs-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+    --rs-violet-ring:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E"),
+      linear-gradient(118deg, transparent 18%, rgba(255, 255, 255, 0.38) 44%, rgba(255, 255, 255, 0.08) 52%, transparent 72%),
+      linear-gradient(140deg, #9350e6 0%, #8440d6 48%, #b07de3 100%);
+    --rs-violet-texture:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E"),
+      linear-gradient(118deg, transparent 34%, rgba(255, 255, 255, 0.16) 44%, rgba(255, 255, 255, 0.04) 50%, transparent 58%),
+      radial-gradient(90% 120% at 12% 0%, rgba(176, 125, 227, 0.42) 0%, transparent 58%),
+      linear-gradient(140deg, #3b166f 0%, #24103f 46%, #0d0a16 100%);
+    --rs-hero-glow-opacity: 0.78;
+  }
+
+  :root[data-theme="light"] {
+    --rs-violet-texture:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E"),
+      linear-gradient(118deg, transparent 36%, rgba(255, 255, 255, 0.34) 45%, rgba(255, 255, 255, 0.12) 51%, transparent 59%),
+      radial-gradient(90% 120% at 12% 0%, rgba(107, 30, 185, 0.22) 0%, transparent 58%),
+      linear-gradient(140deg, #d8bdf4 0%, #eadff5 48%, #f8f3fd 100%);
+    --rs-hero-glow-opacity: 0.42;
+  }
+
   html,
   body {
     overflow-x: clip;
@@ -47,15 +69,15 @@
   input:not([type='hidden']):not([type='checkbox']):not([type='radio']):not(:disabled):hover,
   textarea:not(:disabled):hover,
   select:not(:disabled):hover {
-    border-color: var(--muted);
+    border-color: var(--control-line);
   }
 
   body {
     background-color: var(--bg);
     color: var(--text);
     font-family: var(--font-body);
-    font-size: 15px;
-    line-height: 1.55;
+    font-size: 16px;
+    line-height: 28px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100vh;
@@ -68,7 +90,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-text);
     outline-offset: 2px;
   }
 
@@ -85,12 +107,95 @@
   }
 
   .poster-frame {
-    border: 1px solid var(--rule);
+    border: 1px solid var(--line-soft);
     box-shadow: var(--shadow-level-1);
   }
 
   .hairline-top {
     border-top: 1px solid var(--line);
+  }
+
+  .rs-violet-texture {
+    background-color: #1a1029;
+    background-image: var(--rs-violet-texture);
+    background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+    background-size: 160px 160px, 100% 100%, 100% 100%, 100% 100%;
+    background-position: 0 0;
+  }
+
+  .rs-violet-panel {
+    background-color: var(--surface);
+    background-image: var(--rs-violet-texture);
+    background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+    background-size: 160px 160px, 100% 100%, 100% 100%, 100% 100%;
+    background-position: 0 0;
+    background-blend-mode: normal;
+  }
+
+  :root[data-theme="dark"] .rs-violet-panel {
+    background-color: #171220;
+  }
+
+  .rs-primary {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    height: 44px;
+    min-height: 44px;
+    border: 3px solid transparent;
+    border-radius: var(--radius-pill);
+    padding: 0 1.25rem;
+    font-family: var(--font-body);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--text);
+    background-image:
+      linear-gradient(var(--elev), var(--elev)),
+      var(--rs-violet-ring);
+    background-origin: border-box;
+    background-clip: padding-box, border-box, border-box, border-box;
+    background-repeat: no-repeat, repeat, no-repeat, no-repeat;
+    background-size: 100% 100%, 160px 160px, 100% 100%, 100% 100%;
+    background-position: 0 0;
+    transition:
+      transform 180ms ease-out,
+      filter 180ms ease-out;
+  }
+
+  .rs-primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    filter: brightness(1.08);
+  }
+
+  .rs-primary:active:not(:disabled) {
+    transform: translateY(0);
+    filter: brightness(0.95);
+  }
+
+  .rs-primary:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  :root[data-theme="light"] .rs-primary {
+    color: var(--on-accent);
+    background-image: linear-gradient(var(--accent), var(--accent));
+    background-origin: border-box;
+    background-clip: padding-box;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+  }
+
+  .rs-story-preview svg text[font-family*="Cormorant Garamond"] {
+    font-family: var(--font-cormorant);
+  }
+
+  :root[data-theme="light"] .rs-primary:hover:not(:disabled) {
+    filter: brightness(1.08);
   }
 }
 
@@ -135,5 +240,9 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .rs-primary:hover:not(:disabled) {
+    transform: none;
   }
 }

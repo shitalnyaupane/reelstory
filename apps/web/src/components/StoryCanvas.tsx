@@ -24,7 +24,7 @@ export function StoryCanvas({
 
   return (
     <div
-      className={`relative flex aspect-[9/16] w-full flex-col overflow-hidden rounded-sm border border-rule bg-bg shadow-level2 ${className}`}
+      className={`rs-story-preview relative flex aspect-[9/16] w-full flex-col overflow-hidden rounded-sm border border-line-soft bg-bg shadow-level2 ${className}`}
     >
       <div
         className="pointer-events-none flex h-full w-full select-none items-center justify-center"

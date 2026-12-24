@@ -564,7 +564,7 @@ export function ReviewComposer({
             aria-label="Bold"
             title="Bold (**text**)"
             onClick={() => wrapSelection('**', 'bold text')}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent-text"
           >
             <Bold className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -573,7 +573,7 @@ export function ReviewComposer({
             aria-label="Italic"
             title="Italic (*text*)"
             onClick={() => wrapSelection('*', 'italic text')}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent-text"
           >
             <Italic className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -583,9 +583,9 @@ export function ReviewComposer({
             aria-pressed={isQuoteBlockActive(value, selection.start)}
             title="Quote the paragraph under the cursor (> text)"
             onClick={toggleQuote}
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent-text ${
               isQuoteBlockActive(value, selection.start)
-                ? 'bg-accent-soft text-accent'
+                ? 'bg-accent-soft text-accent-text'
                 : 'text-muted hover:bg-elev hover:text-text'
             }`}
           >
@@ -597,9 +597,9 @@ export function ReviewComposer({
             aria-pressed={underlineActive}
             title="Underline"
             onClick={toggleUnderline}
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent-text ${
               underlineActive
-                ? 'bg-accent-soft text-accent'
+                ? 'bg-accent-soft text-accent-text'
                 : 'text-muted hover:bg-elev hover:text-text'
             }`}
           >
@@ -610,7 +610,7 @@ export function ReviewComposer({
             aria-label="Bullet list"
             title="Bullet list (- item)"
             onClick={() => prefixLines('- ')}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent-text"
           >
             <List className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -623,9 +623,9 @@ export function ReviewComposer({
               aria-expanded={alignOpen}
               title="Text alignment"
               onClick={() => setAlignOpen((open) => !open)}
-              className={`flex h-11 w-11 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+              className={`flex h-11 w-11 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent-text ${
                 alignOpen
-                  ? 'bg-accent-soft text-accent'
+                  ? 'bg-accent-soft text-accent-text'
                   : 'text-muted hover:bg-elev hover:text-text'
               }`}
             >
@@ -635,7 +635,7 @@ export function ReviewComposer({
               <div
                 role="menu"
                 aria-label="Text alignment"
-                className="absolute left-0 top-full z-30 mt-1 flex min-w-44 flex-col rounded-sm border border-line bg-elev p-1 shadow-level1"
+                className="absolute left-0 top-full z-30 mt-1 flex min-w-44 flex-col rounded-sm border border-control-line bg-elev p-1 shadow-level1"
               >
                 {alignOptions.map(({ id: align, label, Icon }) => {
                   const selected = currentAlign === align;
@@ -646,9 +646,9 @@ export function ReviewComposer({
                       role="menuitemradio"
                       aria-checked={selected}
                       onClick={() => chooseAlign(align)}
-                      className={`flex min-h-11 items-center gap-2 rounded-sm px-3 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+                      className={`flex min-h-11 items-center gap-2 rounded-sm px-3 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent-text ${
                         selected
-                          ? 'bg-accent-soft text-accent'
+                          ? 'bg-accent-soft text-accent-text'
                           : 'text-muted hover:bg-surface hover:text-text'
                       }`}
                     >
@@ -676,13 +676,13 @@ export function ReviewComposer({
             />
           </div>
         </div>
-        <span className="inline-flex min-h-8 shrink-0 items-center rounded-pill border border-line bg-surface px-2.5 text-[11px] text-muted">
+        <span className="inline-flex min-h-8 shrink-0 items-center rounded-pill border border-control-line bg-surface px-2.5 text-[11px] text-muted">
           {hasSelection ? 'Selection' : 'All text'}
         </span>
       </div>
 
       <div
-        className="flex flex-col gap-2 rounded-sm border border-line bg-surface p-2"
+        className="flex flex-col gap-2 rounded-sm border border-control-line bg-surface p-2"
         onMouseDown={(event) => event.preventDefault()}
         onPointerDown={(event) => {
           if (event.pointerType === 'mouse') event.preventDefault();
@@ -692,7 +692,7 @@ export function ReviewComposer({
           <div
             role="group"
             aria-label="Color target"
-            className="flex rounded-sm border border-line bg-surface p-0.5"
+            className="flex rounded-sm border border-control-line bg-surface p-0.5"
           >
             {(['text', 'highlight'] as const).map((option) => (
               <button
@@ -700,7 +700,7 @@ export function ReviewComposer({
                 type="button"
                 aria-pressed={mode === option}
                 onClick={() => setMode(option)}
-                className={`min-h-11 rounded-sm px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+                className={`min-h-11 rounded-sm px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-text ${
                   mode === option
                     ? 'bg-elev text-text'
                     : 'text-muted hover:text-text'
@@ -714,19 +714,19 @@ export function ReviewComposer({
           <button
             type="button"
             onClick={clearFormatting}
-            className="min-h-11 rounded-sm px-2 text-[11px] font-medium text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+            className="min-h-11 rounded-sm px-2 text-[11px] font-medium text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-accent-text"
           >
             Clear formatting
           </button>
         </div>
 
         {confirmClearAll && !hasSelection && (
-          <div className="flex flex-wrap items-center gap-2 rounded-sm border border-line px-2 py-1 text-[11px] text-muted">
+          <div className="flex flex-wrap items-center gap-2 rounded-sm border border-control-line px-2 py-1 text-[11px] text-muted">
             <span>Clear all review formatting?</span>
             <button
               type="button"
               onClick={clearFormatting}
-              className="min-h-11 rounded-sm bg-accent px-3 font-semibold text-on-accent"
+              className="min-h-11 rounded-sm bg-accent-soft px-3 font-semibold text-accent-text"
             >
               Clear
             </button>
@@ -764,7 +764,7 @@ export function ReviewComposer({
                   onFocus={() => setFocusIndex(index)}
                   onKeyDown={(event) => handleSwatchKeyDown(event, index)}
                   onClick={() => colorInputRef.current?.click()}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
                 >
                   <span
                     aria-hidden="true"
@@ -795,13 +795,13 @@ export function ReviewComposer({
                 onFocus={() => setFocusIndex(index)}
                 onKeyDown={(event) => handleSwatchKeyDown(event, index)}
                 onClick={() => applyColor(swatch.value)}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
               >
                 <span
                   aria-hidden="true"
-                  className={`flex h-8 w-8 items-center justify-center rounded-full border border-line ${
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border border-control-line ${
                     selected
-                      ? 'ring-2 ring-accent ring-offset-2 ring-offset-surface'
+                      ? 'ring-2 ring-accent-text ring-offset-2 ring-offset-surface'
                       : ''
                   }`}
                   style={
@@ -835,7 +835,7 @@ export function ReviewComposer({
         </div>
       </div>
 
-      <div className="relative rounded-sm border border-line bg-surface">
+      <div className="relative rounded-sm border border-control-line bg-surface">
         <div
           ref={overlayRef}
           aria-hidden="true"
@@ -899,7 +899,7 @@ export function ReviewComposer({
           }}
           placeholder="What stayed with you? Paragraphs, quotes, bullets and **bold** or *italic* are all welcome."
           style={{ textAlign: style.align ?? 'left' }}
-          className="relative min-h-40 w-full resize-y rounded-sm border-0 bg-transparent px-4 py-3 text-sm leading-relaxed text-transparent caret-text placeholder:text-muted selection:bg-accent/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="relative min-h-40 w-full resize-y rounded-sm border-0 bg-transparent px-4 py-3 text-sm leading-relaxed text-transparent caret-text placeholder:text-muted selection:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
         />
       </div>
 

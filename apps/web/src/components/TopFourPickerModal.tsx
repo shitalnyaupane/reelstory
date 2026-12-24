@@ -60,13 +60,13 @@ export function TopFourPickerModal({
         <button
           onClick={onClose}
           aria-label="Close modal"
-          className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+          className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent-text"
         >
           <X className="h-5 w-5" />
         </button>
 
         <div className="max-w-md">
-          <h2 className="font-display text-3xl font-medium text-text sm:text-4xl">
+          <h2 className="font-display text-3xl font-medium tracking-[-0.025em] text-text sm:text-4xl">
             Choose your four favorite films
           </h2>
           <p className="mt-2 text-sm text-muted">
@@ -83,7 +83,7 @@ export function TopFourPickerModal({
             type="text"
             value={customTitle}
             onChange={(event) => setCustomTitle(event.target.value)}
-            className="w-full rounded-sm border border-line bg-elev px-4 py-2.5 text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="w-full rounded-sm border border-control-line bg-elev px-4 py-2.5 text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
           />
         </div>
 
@@ -102,8 +102,8 @@ export function TopFourPickerModal({
                   onClick={() => setActiveSlot(slotIdx)}
                   className={`relative aspect-[2/3] cursor-pointer overflow-hidden rounded-sm border-2 transition-[border-color,transform] duration-200 ${
                     isSlotActive
-                      ? 'border-accent'
-                      : 'border-line hover:border-accent'
+                      ? 'border-accent-text'
+                      : 'border-control-line hover:border-accent-text'
                   }`}
                 >
                   {movie ? (
@@ -121,7 +121,7 @@ export function TopFourPickerModal({
                           No poster
                         </span>
                       )}
-                      <div className="absolute left-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/75 font-mono text-[10px] font-bold text-accent">
+                      <div className="absolute left-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/75 font-mono text-[10px] font-bold text-accent-text">
                         {slotIdx + 1}
                       </div>
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-1.5">
@@ -143,7 +143,7 @@ export function TopFourPickerModal({
 
         {activeSlot !== null && (
           <div className="flex flex-col gap-2 border-t border-line pt-4">
-            <span className="text-xs font-medium text-accent">
+            <span className="text-xs font-medium text-accent-text">
               Select a film from the library for slot {activeSlot + 1}
             </span>
             <div className="grid max-h-40 grid-cols-6 gap-2 overflow-y-auto rounded-sm bg-elev/40 p-1">
@@ -151,7 +151,7 @@ export function TopFourPickerModal({
                 <div
                   key={movie.id}
                   onClick={() => handleSelectMovieForSlot(movie)}
-                  className="group relative aspect-[2/3] cursor-pointer overflow-hidden rounded-sm transition-transform hover:ring-2 hover:ring-accent"
+                  className="group relative aspect-[2/3] cursor-pointer overflow-hidden rounded-sm transition-transform hover:ring-2 hover:ring-accent-text"
                   title={`${movie.title}${movie.releaseYear ? ` (${movie.releaseYear})` : ''}`}
                 >
                   {moviePosterUrl(movie, 'thumbnail') ? (
@@ -180,7 +180,7 @@ export function TopFourPickerModal({
               const sorted = [...movies].slice(0, 4);
               setCurrentSelection(sorted);
             }}
-            className="flex min-h-11 items-center gap-1.5 font-mono text-xs text-muted transition-colors hover:text-accent"
+            className="flex min-h-11 items-center gap-1.5 font-mono text-xs text-muted transition-colors hover:text-accent-text"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span>Reset to first 4</span>
@@ -189,7 +189,7 @@ export function TopFourPickerModal({
           <button
             type="button"
             onClick={handleSave}
-            className="flex min-h-11 items-center gap-1.5 rounded-pill bg-accent px-6 text-sm font-semibold text-on-accent shadow-accent transition-colors hover:bg-accent-hover"
+            className="rs-primary"
           >
             <Check className="h-4 w-4" />
             <span>Apply Top Four</span>

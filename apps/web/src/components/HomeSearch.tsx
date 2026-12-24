@@ -167,14 +167,14 @@ export function HomeSearch({
             placeholder="Search films or paste a Letterboxd link"
             autoComplete="off"
             spellCheck={false}
-            className="min-h-12 w-full rounded-pill border border-line bg-surface pl-11 pr-4 text-sm text-text placeholder:text-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="min-h-12 w-full rounded-pill border border-control-line bg-surface pl-11 pr-4 text-sm text-text placeholder:text-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
           />
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex">
           <button
             type="submit"
             disabled={busy}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-accent px-5 text-sm font-semibold text-on-accent shadow-accent transition-[transform,opacity] duration-200 ease-out hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 motion-safe:hover:-translate-y-0.5"
+            className="rs-primary w-full"
           >
             {busy ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -189,7 +189,7 @@ export function HomeSearch({
             type="button"
             disabled={busy}
             onClick={handleImportClick}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill border border-line bg-surface px-5 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill border border-control-line bg-surface px-5 text-sm font-medium text-text transition-colors hover:border-accent-text hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text disabled:cursor-not-allowed disabled:opacity-60"
           >
             <UserRound className="h-4 w-4" aria-hidden="true" />
             <span>Import profile</span>
@@ -273,7 +273,7 @@ export function HomeSearch({
                       type="button"
                       disabled={selectingId !== null}
                       onClick={() => void handleSelectMovie(movie)}
-                      className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-pill border border-accent px-4 text-xs font-semibold text-accent transition-colors hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-pill border border-accent-text px-4 text-xs font-semibold text-accent-text transition-colors hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {selecting ? (
                         <Loader2

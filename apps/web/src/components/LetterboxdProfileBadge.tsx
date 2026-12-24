@@ -23,7 +23,7 @@ export function LetterboxdProfileBadge({
       <button
         type="button"
         onClick={onConnect}
-        className="inline-flex min-h-11 items-center gap-2 rounded-pill border border-line bg-elev/40 px-3 text-xs text-muted transition-colors hover:border-accent/60 hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+        className="inline-flex min-h-11 items-center gap-2 rounded-pill border border-control-line bg-elev/40 px-3 text-xs text-muted transition-colors hover:border-accent-text hover:text-text focus-visible:outline-2 focus-visible:outline-accent-text"
       >
         <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
         <span>Connect Letterboxd</span>
@@ -39,7 +39,7 @@ export function LetterboxdProfileBadge({
       href={profile.letterboxdUrl}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex min-h-11 items-center gap-2 rounded-pill border border-line bg-elev/40 py-1 pl-1 pr-3 transition-colors hover:border-accent/60 hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+      className="inline-flex min-h-11 items-center gap-2 rounded-pill border border-control-line bg-elev/40 py-1 pl-1 pr-3 transition-colors hover:border-accent-text hover:text-text focus-visible:outline-2 focus-visible:outline-accent-text"
       title={`Letterboxd profile: @${profile.username}`}
     >
       <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-line bg-surface text-[11px] font-semibold text-muted">

@@ -255,7 +255,7 @@ export function FontPicker({ value, onChange }: FontPickerProps) {
             setOpen(true);
           }
         }}
-        className="flex min-h-11 items-center gap-2 rounded-sm px-2 text-xs text-text transition-colors hover:bg-elev focus-visible:outline-2 focus-visible:outline-accent"
+        className="flex min-h-11 items-center gap-2 rounded-sm px-2 text-xs text-text transition-colors hover:bg-elev focus-visible:outline-2 focus-visible:outline-accent-text"
       >
         <span style={{ fontFamily: selected ? familyFor(selected) : undefined }}>
           {selected?.label ?? 'Template font'}
@@ -286,7 +286,7 @@ export function FontPicker({ value, onChange }: FontPickerProps) {
               width: position.width,
               maxHeight: position.maxHeight,
             }}
-            className="z-50 overflow-y-auto overscroll-contain rounded-sm border border-line bg-elev p-1 shadow-level2 focus-visible:outline-2 focus-visible:outline-accent"
+            className="z-50 overflow-y-auto overscroll-contain rounded-sm border border-control-line bg-elev p-1 shadow-level2 focus-visible:outline-2 focus-visible:outline-accent-text"
           >
           {options.map((option, index) => {
             const heading = option.group !== lastGroup ? option.group : null;
@@ -319,7 +319,7 @@ export function FontPicker({ value, onChange }: FontPickerProps) {
                     {option.label}
                   </span>
                   {isSelected && (
-                    <Check className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
+                    <Check className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
                   )}
                 </div>
               </li>

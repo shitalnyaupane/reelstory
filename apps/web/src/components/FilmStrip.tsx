@@ -32,7 +32,7 @@ export function FilmStrip({
         <div>
           <h2
             id="film-strip-heading"
-            className="font-display text-3xl font-medium leading-tight text-text sm:text-4xl"
+            className="font-display text-3xl font-medium leading-tight tracking-[-0.025em] text-text sm:text-4xl"
           >
             Create stories from
           </h2>
@@ -53,7 +53,7 @@ export function FilmStrip({
               type="button"
               onClick={() => scrollBy(-1)}
               aria-label="Scroll films left"
-              className="flex h-11 w-11 items-center justify-center rounded-sm border border-line text-muted transition-colors hover:border-accent hover:text-text"
+              className="flex h-11 w-11 items-center justify-center rounded-sm border border-control-line text-muted transition-colors hover:border-accent-text hover:text-text"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -61,7 +61,7 @@ export function FilmStrip({
               type="button"
               onClick={() => scrollBy(1)}
               aria-label="Scroll films right"
-              className="flex h-11 w-11 items-center justify-center rounded-sm border border-line text-muted transition-colors hover:border-accent hover:text-text"
+              className="flex h-11 w-11 items-center justify-center rounded-sm border border-control-line text-muted transition-colors hover:border-accent-text hover:text-text"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>

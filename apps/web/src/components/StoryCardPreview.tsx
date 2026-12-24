@@ -105,10 +105,10 @@ export function StoryCardPreview({
             <button
               type="button"
               onClick={() => setShowSafeZones((prev) => !prev)}
-              className={`absolute bottom-2 right-2 min-h-11 rounded-sm border px-3 font-mono text-[10px] backdrop-blur-md transition-colors focus-visible:outline-2 focus-visible:outline-accent lg:hidden ${
+              className={`absolute bottom-2 right-2 min-h-11 rounded-sm border px-3 font-mono text-[10px] backdrop-blur-md transition-colors focus-visible:outline-2 focus-visible:outline-accent-text lg:hidden ${
                 showSafeZones
-                  ? 'border-accent/60 bg-accent/20 text-accent'
-                  : 'border-line bg-bg/75 text-text'
+                  ? 'border-accent-text bg-accent-soft text-accent-text'
+                  : 'border-control-line bg-bg/75 text-text'
               }`}
               title={`Toggle Instagram Safe Zones (${storyDoc.canvas.safeZones.top}px top & ${storyDoc.canvas.safeZones.bottom}px bottom)`}
             >
@@ -126,7 +126,7 @@ export function StoryCardPreview({
           aria-label={
             mobileExpanded ? 'Collapse story preview' : 'Expand story preview'
           }
-          className="flex min-h-11 w-full items-center justify-center focus-visible:outline-2 focus-visible:outline-accent"
+          className="flex min-h-11 w-full items-center justify-center focus-visible:outline-2 focus-visible:outline-accent-text"
         >
           <span aria-hidden="true" className="h-1 w-9 rounded-pill bg-line" />
         </button>
@@ -153,21 +153,21 @@ export function StoryCardPreview({
             role="switch"
             aria-checked={showSafeZones}
             onClick={() => setShowSafeZones((prev) => !prev)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-sm px-1 text-xs text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+            className="inline-flex min-h-11 items-center gap-2 rounded-sm px-1 text-xs text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-accent-text"
           >
             <span>Safe zones</span>
             <span
               aria-hidden="true"
               className={`relative h-5 w-9 rounded-pill border transition-colors ${
                 showSafeZones
-                  ? 'border-accent bg-accent/20'
-                  : 'border-line bg-elev'
+                  ? 'border-accent-text bg-accent-soft'
+                  : 'border-control-line bg-elev'
               }`}
             >
               <span
                 className={`absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full transition-[left,background-color] duration-200 ${
                   showSafeZones
-                    ? 'left-[18px] bg-accent'
+                    ? 'left-[18px] bg-accent-text'
                     : 'left-[3px] bg-muted'
                 }`}
               />
@@ -179,7 +179,7 @@ export function StoryCardPreview({
           type="button"
           onClick={handleExport}
           disabled={isExporting}
-          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-pill bg-accent px-4 text-sm font-semibold text-on-accent shadow-accent transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+          className="rs-primary w-full"
           title="Download full 1080x1920 PNG for Instagram Story"
         >
           {isExporting ? (
@@ -229,7 +229,7 @@ export function StoryCardPreview({
             aria-expanded={isPrepareOpen}
             aria-controls="prepare-for-instagram-panel"
             onClick={() => dispatchPrepare({ type: 'toggle' })}
-            className={`flex min-h-12 w-full items-center justify-between gap-2 border border-line bg-surface px-4 py-3 text-sm font-medium text-text transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+            className={`flex min-h-12 w-full items-center justify-between gap-2 border border-control-line bg-surface px-4 py-3 text-sm font-medium text-text transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text ${
               isPrepareOpen ? 'rounded-t-sm' : 'rounded-sm'
             }`}
           >
@@ -254,7 +254,7 @@ export function StoryCardPreview({
           >
             <div className="min-h-0 overflow-hidden">
               <div
-                className={`border border-t-0 border-line bg-surface px-4 pb-4 pt-2 ${
+                className={`border border-t-0 border-control-line bg-surface px-4 pb-4 pt-2 ${
                   isPrepareOpen ? 'rounded-b-sm' : ''
                 }`}
               >

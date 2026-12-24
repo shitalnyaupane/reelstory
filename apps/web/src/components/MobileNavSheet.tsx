@@ -76,11 +76,11 @@ export function MobileNavSheet({
             role="dialog"
             aria-modal="true"
             aria-label="Navigation"
-            className="w-full rounded-t-md border-t border-line bg-elev p-5 pb-[calc(20px+env(safe-area-inset-bottom))]"
+            className="w-full rounded-t-md border-t border-line-header bg-elev p-5 pb-[calc(20px+env(safe-area-inset-bottom))]"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between">
-              <span className="font-display text-2xl text-text">ReelStory</span>
+              <span className="font-display text-2xl font-semibold text-text">ReelStory</span>
               <button
                 type="button"
                 onClick={close}
@@ -101,7 +101,7 @@ export function MobileNavSheet({
                   }}
                   aria-current={activeTab === destination.id ? 'page' : undefined}
                   className={`flex min-h-12 items-center justify-between border-b border-line text-left text-base ${
-                    activeTab === destination.id ? 'text-accent' : 'text-text'
+                    activeTab === destination.id ? 'text-accent-text' : 'text-text'
                   }`}
                 >
                   {destination.label}

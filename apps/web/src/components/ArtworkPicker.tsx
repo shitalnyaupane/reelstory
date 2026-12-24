@@ -85,11 +85,11 @@ function ArtworkTile({
       tabIndex={tabIndex}
       onFocus={onFocus}
       onClick={option.onSelect}
-      className={`group relative overflow-hidden rounded-sm border bg-elev transition-[box-shadow,border-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+      className={`group relative overflow-hidden rounded-sm border bg-elev transition-[box-shadow,border-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text ${
         aspect === 'poster' ? 'aspect-[2/3]' : 'aspect-video'
       } ${
         option.selected
-          ? 'border-accent ring-2 ring-accent'
+          ? 'border-accent-text ring-2 ring-accent-text'
           : 'border-line hover:border-muted'
       } ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
     >
@@ -108,12 +108,12 @@ function ArtworkTile({
         </span>
       )}
 
-      <span className="absolute left-1.5 top-1.5 rounded-[2px] bg-black/75 px-1 py-0.5 font-mono text-[9px] uppercase tracking-wide text-white">
+      <span className="absolute left-1.5 top-1.5 rounded-[2px] bg-black/75 px-1 py-0.5 font-mono text-[9px] text-white">
         {option.badge}
       </span>
 
       {option.lowResolution && (
-        <span className="absolute right-1.5 top-1.5 rounded-[2px] bg-black/75 px-1 py-0.5 text-[9px] text-amber-200">
+        <span className="absolute right-1.5 top-1.5 rounded-[2px] bg-black/75 px-1 py-0.5 text-[9px] text-warning">
           Low resolution
         </span>
       )}
@@ -390,7 +390,7 @@ export function ArtworkPicker({
             type="button"
             onClick={onClose}
             aria-label="Close artwork picker"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-elev hover:text-text focus-visible:outline-2 focus-visible:outline-accent-text"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -409,10 +409,10 @@ export function ArtworkPicker({
                   type="button"
                   aria-pressed={filter === option.id}
                   onClick={() => setFilter(option.id)}
-                  className={`min-h-11 rounded-pill border px-4 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                  className={`min-h-11 rounded-pill border px-4 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text ${
                     filter === option.id
-                      ? 'border-accent bg-accent-soft text-accent'
-                      : 'border-line text-muted hover:border-muted hover:text-text'
+                      ? 'border-accent-text bg-accent-soft text-accent-text'
+                      : 'border-control-line text-muted hover:border-muted hover:text-text'
                   }`}
                 >
                   {option.label}
@@ -446,7 +446,7 @@ export function ArtworkPicker({
                 <button
                   type="button"
                   onClick={() => setRetryKey((key) => key + 1)}
-                  className="min-h-11 rounded-sm border border-error/40 px-4 text-xs font-medium text-error transition-colors hover:bg-error/10 focus-visible:outline-2 focus-visible:outline-accent"
+                  className="min-h-11 rounded-sm border border-error px-4 text-xs font-medium text-error transition-colors hover:bg-error/10 focus-visible:outline-2 focus-visible:outline-accent-text"
                 >
                   Retry
                 </button>
@@ -503,7 +503,7 @@ export function ArtworkPicker({
               type="button"
               aria-label="Reset to default"
               onClick={() => onChange(resetArtworkOverride(override, kind))}
-              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-sm text-xs text-muted transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-sm text-xs text-muted transition-colors hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent-text"
             >
               <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden md:inline">Reset to default</span>
@@ -515,7 +515,7 @@ export function ArtworkPicker({
               href="https://www.themoviedb.org"
               target="_blank"
               rel="noreferrer"
-              className="flex min-h-11 items-center gap-2 text-[10px] text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+              className="flex min-h-11 items-center gap-2 text-[10px] text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-accent-text"
             >
               <img
                 src="/tmdb-logo.svg"
@@ -529,7 +529,7 @@ export function ArtworkPicker({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-11 shrink-0 rounded-pill bg-accent px-4 text-xs font-semibold text-on-accent transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:hidden"
+              className="rs-primary md:hidden"
             >
               Use {kind}
             </button>

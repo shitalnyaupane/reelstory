@@ -20,7 +20,7 @@ export function LeaderRuler({ className = '' }: LeaderRulerProps) {
         {marks.map((mark, index) => (
           <span
             key={`${mark}-${index}`}
-            className={mark === '0' ? 'text-accent' : undefined}
+            className={mark === '0' ? 'text-accent-text' : undefined}
           >
             {mark}
           </span>

@@ -47,7 +47,7 @@ export function ArtworkRow({
       type="button"
       disabled={disabled}
       onClick={onOpen}
-      className="group flex min-h-14 w-full items-center gap-3 rounded-sm border border-line bg-surface px-3 py-2 text-left transition-[border-color,transform] duration-200 hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line"
+      className="group flex min-h-14 w-full items-center gap-3 rounded-sm border border-control-line bg-surface px-3 py-2 text-left transition-[border-color,transform] duration-200 hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-control-line"
     >
       <span className="flex h-8 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-elev">
         {thumbUrl ? (

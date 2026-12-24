@@ -10,7 +10,7 @@ export function HeroVisual({ posters }: HeroVisualProps) {
       <HeroPosterArc posters={posters} />
       <h1
         id="home-hero-heading"
-        className="max-w-3xl text-center font-display text-[32px] font-medium leading-[1.05] tracking-[-0.01em] text-text sm:text-[56px] sm:leading-[0.98]"
+        className="max-w-3xl text-center font-display text-[32px] font-medium leading-[1.08] tracking-[-0.025em] text-text sm:text-[60px] sm:leading-[1.02] sm:tracking-[-0.05em]"
       >
         Turn your film diary into cinema stories
       </h1>
@@ -22,7 +22,7 @@ export function CompactHeroVisual() {
   return (
     <h1
       id="home-empty-heading"
-      className="max-w-3xl font-display text-[32px] font-medium leading-tight text-text sm:text-[40px]"
+      className="max-w-3xl font-display text-[32px] font-medium leading-[1.1] tracking-[-0.025em] text-text sm:text-[40px]"
     >
       Turn your film diary into cinema stories
     </h1>

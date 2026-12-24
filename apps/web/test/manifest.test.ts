@@ -18,9 +18,9 @@ describe("web app manifest", () => {
     expect(sizes).toContain("512x512");
   });
 
-  it("uses the darkroom theme", () => {
-    expect(value.theme_color).toBe("#F6F2EA");
-    expect(value.background_color).toBe("#F6F2EA");
+  it("uses the Vite palette theme", () => {
+    expect(value.theme_color).toBe("#16171D");
+    expect(value.background_color).toBe("#FFFFFF");
     expect(value.display).toBe("standalone");
   });
 });
