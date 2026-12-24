@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 import { reviewFontGroups, reviewFonts } from '@reelstory/ui-tokens';
 import { loadFontFaces } from '@/lib/font-loader';
@@ -34,6 +41,13 @@ export function FontPicker({ value, onChange }: FontPickerProps) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [loaded, setLoaded] = useState<Set<string>>(() => new Set());
+  const [position, setPosition] = useState<{
+    left: number;
+    top?: number;
+    bottom?: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -94,20 +108,86 @@ export function FontPicker({ value, onChange }: FontPickerProps) {
     };
   }, [open]);
 
-  useEffect(() => {
-    if (open) listRef.current?.focus();
+  useLayoutEffect(() => {
+    if (!open) {
+      setPosition(null);
+      return;
+    }
+
+    const updatePosition = () => {
+      const button = buttonRef.current;
+      if (!button) return;
+      const rect = button.getBoundingClientRect();
+      const width = Math.min(288, window.innerWidth - 16);
+      const left = Math.min(
+        Math.max(8, rect.left),
+        Math.max(8, window.innerWidth - width - 8)
+      );
+      const below = window.innerHeight - rect.bottom - 8;
+      const above = rect.top - 8;
+      const placeAbove = below < 220 && above > below;
+      const available = placeAbove ? above - 4 : below - 4;
+      const maxHeight = Math.max(120, Math.min(320, available));
+      setPosition(
+        placeAbove
+          ? {
+              left,
+              width,
+              maxHeight,
+              bottom: window.innerHeight - rect.top + 4,
+            }
+          : { left, width, maxHeight, top: rect.bottom + 4 }
+      );
+    };
+
+    const handleScroll = (event: Event) => {
+      const list = listRef.current;
+      if (list && event.target instanceof Node && list.contains(event.target)) {
+        return;
+      }
+      updatePosition();
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', handleScroll, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', handleScroll, true);
+    };
   }, [open]);
 
   useEffect(() => {
+    const list = listRef.current;
+    if (open && list && document.activeElement !== list) {
+      list.focus({ preventScroll: true });
+    }
+  }, [open, position]);
+
+  useEffect(() => {
     if (!open) return;
+    const list = listRef.current;
     const element = document.getElementById(`font-option-${activeIndex}`);
-    element?.scrollIntoView({ block: 'nearest' });
+    if (!list || !element) return;
+    const optionRect = element.getBoundingClientRect();
+    const listRect = list.getBoundingClientRect();
+    if (optionRect.top < listRect.top) {
+      list.scrollTop -= listRect.top - optionRect.top;
+    } else if (optionRect.bottom > listRect.bottom) {
+      list.scrollTop += optionRect.bottom - listRect.bottom;
+    }
   }, [open, activeIndex]);
 
   useEffect(() => {
     if (!open) return;
     const handlePointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (
+        !rootRef.current?.contains(target) &&
+        !listRef.current?.contains(target)
+      ) {
+        setOpen(false);
+      }
     };
     document.addEventListener('pointerdown', handlePointerDown);
     return () => document.removeEventListener('pointerdown', handlePointerDown);
@@ -148,7 +228,9 @@ export function FontPicker({ value, onChange }: FontPickerProps) {
       setOpen(false);
       buttonRef.current?.focus();
     } else if (event.key === 'Tab') {
+      event.preventDefault();
       setOpen(false);
+      buttonRef.current?.focus();
     }
   };
 
@@ -186,16 +268,26 @@ export function FontPicker({ value, onChange }: FontPickerProps) {
         />
       </button>
 
-      {open && (
-        <ul
-          ref={listRef}
-          role="listbox"
-          aria-label="Review font"
-          tabIndex={-1}
-          aria-activedescendant={`font-option-${activeIndex}`}
-          onKeyDown={handleListKeyDown}
-          className="absolute left-0 top-full z-30 mt-1 max-h-80 w-64 overflow-y-auto rounded-sm border border-line bg-elev p-1 shadow-level1 focus-visible:outline-2 focus-visible:outline-accent"
-        >
+      {open &&
+        position &&
+        createPortal(
+          <ul
+            ref={listRef}
+            role="listbox"
+            aria-label="Review font"
+            tabIndex={-1}
+            aria-activedescendant={`font-option-${activeIndex}`}
+            onKeyDown={handleListKeyDown}
+            style={{
+              position: 'fixed',
+              left: position.left,
+              top: position.top,
+              bottom: position.bottom,
+              width: position.width,
+              maxHeight: position.maxHeight,
+            }}
+            className="z-50 overflow-y-auto overscroll-contain rounded-sm border border-line bg-elev p-1 shadow-level2 focus-visible:outline-2 focus-visible:outline-accent"
+          >
           {options.map((option, index) => {
             const heading = option.group !== lastGroup ? option.group : null;
             lastGroup = option.group;
@@ -233,8 +325,9 @@ export function FontPicker({ value, onChange }: FontPickerProps) {
               </li>
             );
           })}
-        </ul>
-      )}
+          </ul>,
+          document.body
+        )}
     </div>
   );
 }
