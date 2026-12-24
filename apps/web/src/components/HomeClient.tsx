@@ -17,6 +17,7 @@ import {
 import { AppBackground } from '@/components/AppBackground';
 import { FilmStrip } from '@/components/FilmStrip';
 import { HomeEmpty, HomeHero } from '@/components/HomeHero';
+import { HomeSearch } from '@/components/HomeSearch';
 import type { StudioTab } from '@/components/StoryBuilder';
 import type { SyncOutcome } from '@/components/ImportModal';
 import { TmdbAttribution } from '@/components/TmdbAttribution';
@@ -824,11 +825,40 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
   });
   const submitSmart = useCallback((raw: string) => submitRef.current(raw), []);
 
+  const handleDiscoveryMovie = async (tmdbMovie: TmdbMovie) => {
+    const client = new TmdbClient();
+    const details = await client.getMovieDetails(tmdbMovie.tmdbId);
+    await handleAddTmdbMovie(details);
+  };
+  const discoveryRef = useRef(handleDiscoveryMovie);
+  useEffect(() => {
+    discoveryRef.current = handleDiscoveryMovie;
+  });
+  const selectDiscoveryMovie = useCallback(
+    (movie: TmdbMovie) => discoveryRef.current(movie),
+    []
+  );
+  const openProfileImport = useCallback((username?: string) => {
+    setImportIntent({ tab: 'profile', username });
+    setIsImportModalOpen(true);
+  }, []);
+  const discovery = useMemo(
+    () => (
+      <HomeSearch
+        onSelectMovie={selectDiscoveryMovie}
+        onImportProfile={openProfileImport}
+        onOpenLink={submitSmart}
+      />
+    ),
+    [selectDiscoveryMovie, openProfileImport, submitSmart]
+  );
+
   const hero = useMemo(
     () =>
       heroMode === 'full' ? (
         <HomeHero
           visual={heroVisual}
+          discovery={discovery}
           onSubmitUrl={submitSmart}
           onUploadZip={openImport}
           onSearchFilm={openLibrary}
@@ -842,6 +872,7 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
               ? 'Paste a Letterboxd link or search for a film.'
               : 'No films yet. Paste a link or search for a film.'
           }
+          discovery={discovery}
           onSubmitUrl={submitSmart}
           onUploadZip={openImport}
           busy={smartBusy}
@@ -850,6 +881,7 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
     [
       heroMode,
       heroVisual,
+      discovery,
       hasLibrary,
       smartBusy,
       submitSmart,

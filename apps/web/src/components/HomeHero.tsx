@@ -5,6 +5,7 @@ import { SmartField } from './SmartField';
 
 interface HomeHeroProps {
   visual: ReactNode;
+  discovery?: ReactNode;
   onSubmitUrl: (value: string) => void;
   onUploadZip: () => void;
   onSearchFilm: () => void;
@@ -13,6 +14,7 @@ interface HomeHeroProps {
 
 export function HomeHero({
   visual,
+  discovery,
   onSubmitUrl,
   onUploadZip,
   onSearchFilm,
@@ -25,7 +27,8 @@ export function HomeHero({
     >
       {visual}
 
-      <div className="w-full max-w-2xl">
+      <div className="flex w-full max-w-2xl flex-col gap-4">
+        {discovery}
         <SmartField
           onSubmitUrl={onSubmitUrl}
           onUploadZip={onUploadZip}
@@ -42,6 +45,7 @@ export function HomeHero({
 interface HomeEmptyProps {
   heading: ReactNode;
   subtitle: string;
+  discovery?: ReactNode;
   onSubmitUrl: (value: string) => void;
   onUploadZip: () => void;
   busy?: boolean;
@@ -50,6 +54,7 @@ interface HomeEmptyProps {
 export function HomeEmpty({
   heading,
   subtitle,
+  discovery,
   onSubmitUrl,
   onUploadZip,
   busy,
@@ -62,12 +67,15 @@ export function HomeEmpty({
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] lg:items-start lg:gap-14">
-        <SmartField
-          compact
-          onSubmitUrl={onSubmitUrl}
-          onUploadZip={onUploadZip}
-          busy={busy}
-        />
+        <div className="flex flex-col gap-4">
+          {discovery}
+          <SmartField
+            compact
+            onSubmitUrl={onSubmitUrl}
+            onUploadZip={onUploadZip}
+            busy={busy}
+          />
+        </div>
 
         <div className="flex aspect-[9/16] w-full max-w-[400px] flex-col justify-between rounded-md border border-line bg-surface/50 p-5">
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
