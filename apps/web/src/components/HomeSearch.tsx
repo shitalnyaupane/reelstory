@@ -16,12 +16,14 @@ interface HomeSearchProps {
   onSelectMovie: (movie: TmdbMovie) => Promise<void>;
   onImportProfile: (username?: string) => void;
   onOpenLink: (raw: string) => void;
+  busy?: boolean;
 }
 
 export function HomeSearch({
   onSelectMovie,
   onImportProfile,
   onOpenLink,
+  busy = false,
 }: HomeSearchProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<TmdbMovie[]>([]);
@@ -82,9 +84,10 @@ export function HomeSearch({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (busy) return;
     const route = classifyHomeSearch(query);
     if (!route) {
-      setFormError('Enter a film title or a Letterboxd profile link.');
+      setFormError('Enter a film title or a Letterboxd link or profile.');
       return;
     }
     if (route.kind === 'profile') {
@@ -137,18 +140,19 @@ export function HomeSearch({
     classification?.kind === 'films' &&
     classification.query.length >= 2 &&
     state !== 'idle';
+  const opensStory = classification?.kind === 'link';
 
   return (
     <form
       role="search"
-      aria-label="Search films or import a Letterboxd profile"
+      aria-label="Search films, import a Letterboxd profile, or open a Letterboxd link"
       onSubmit={handleSubmit}
       className="flex w-full flex-col gap-2.5"
     >
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <label htmlFor="home-search" className="sr-only">
-            Search films or paste a Letterboxd profile link
+            Search films or paste a Letterboxd link or profile
           </label>
           <Search
             className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
@@ -160,7 +164,7 @@ export function HomeSearch({
             type="text"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search films or import a Letterboxd profile"
+            placeholder="Search films or paste a Letterboxd link"
             autoComplete="off"
             spellCheck={false}
             className="min-h-12 w-full rounded-pill border border-line bg-surface pl-11 pr-4 text-sm text-text placeholder:text-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -169,15 +173,23 @@ export function HomeSearch({
         <div className="grid grid-cols-2 gap-2 sm:flex">
           <button
             type="submit"
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-accent px-5 text-sm font-semibold text-on-accent shadow-accent transition-[transform,opacity] duration-200 ease-out hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-safe:hover:-translate-y-0.5"
+            disabled={busy}
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-accent px-5 text-sm font-semibold text-on-accent shadow-accent transition-[transform,opacity] duration-200 ease-out hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 motion-safe:hover:-translate-y-0.5"
           >
-            <Search className="h-4 w-4" aria-hidden="true" />
-            <span>Search</span>
+            {busy ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : opensStory ? (
+              <Clapperboard className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Search className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>{busy ? 'Creating…' : opensStory ? 'Create story' : 'Search'}</span>
           </button>
           <button
             type="button"
+            disabled={busy}
             onClick={handleImportClick}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill border border-line bg-surface px-5 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill border border-line bg-surface px-5 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60"
           >
             <UserRound className="h-4 w-4" aria-hidden="true" />
             <span>Import profile</span>

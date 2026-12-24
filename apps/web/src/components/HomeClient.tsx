@@ -817,8 +817,6 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
     }
   };
 
-  const openImport = useCallback(() => setIsImportModalOpen(true), []);
-  const openLibrary = useCallback(() => setActiveTab('movies'), []);
   const submitRef = useRef(handleSmartSubmit);
   useEffect(() => {
     submitRef.current = handleSmartSubmit;
@@ -848,22 +846,16 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
         onSelectMovie={selectDiscoveryMovie}
         onImportProfile={openProfileImport}
         onOpenLink={submitSmart}
+        busy={smartBusy}
       />
     ),
-    [selectDiscoveryMovie, openProfileImport, submitSmart]
+    [selectDiscoveryMovie, openProfileImport, submitSmart, smartBusy]
   );
 
   const hero = useMemo(
     () =>
       heroMode === 'full' ? (
-        <HomeHero
-          visual={heroVisual}
-          discovery={discovery}
-          onSubmitUrl={submitSmart}
-          onUploadZip={openImport}
-          onSearchFilm={openLibrary}
-          busy={smartBusy}
-        />
+        <HomeHero visual={heroVisual} discovery={discovery} />
       ) : (
         <HomeEmpty
           heading={heroVisual}
@@ -873,21 +865,9 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
               : 'No films yet. Paste a link or search for a film.'
           }
           discovery={discovery}
-          onSubmitUrl={submitSmart}
-          onUploadZip={openImport}
-          busy={smartBusy}
         />
       ),
-    [
-      heroMode,
-      heroVisual,
-      discovery,
-      hasLibrary,
-      smartBusy,
-      submitSmart,
-      openImport,
-      openLibrary,
-    ]
+    [heroMode, heroVisual, discovery, hasLibrary]
   );
 
   useEffect(() => {
