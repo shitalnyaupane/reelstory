@@ -350,7 +350,7 @@ export function LibraryView({
               name="library-sort"
               aria-label="Sort films by"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
+              onChange={(e) => setSortBy(e.target.value as 'newest' | 'oldest' | 'rating' | 'title')}
               className="bg-transparent text-text text-xs focus:outline-none cursor-pointer"
             >
               <option value="newest" className="bg-surface text-text">Newest Watched</option>

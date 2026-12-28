@@ -1,9 +1,5 @@
 import type { NextConfig } from "next";
 import path from "path";
-import {
-  LEGACY_EDITOR_PATH,
-  LEGACY_EDITOR_REDIRECT,
-} from "./src/lib/legacy-editor-route";
 
 const nextConfig: NextConfig = {
   output: "standalone",
@@ -11,8 +7,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
-        source: LEGACY_EDITOR_PATH,
-        destination: LEGACY_EDITOR_REDIRECT,
+        source: "/create",
+        destination: "/#story-studio",
         permanent: false,
       },
     ];

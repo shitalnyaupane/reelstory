@@ -72,8 +72,10 @@ export async function rasterizeSvgToBlob(
   });
 }
 
+export const BLOB_REVOKE_DELAY_MS = 1000;
+
 export function downloadImageBlob(blob: Blob, fileName: string): void {
-  if (typeof window === "undefined") return;
+  if (typeof document === "undefined") return;
 
   const objectUrl = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -81,6 +83,6 @@ export function downloadImageBlob(blob: Blob, fileName: string): void {
   a.download = fileName;
   document.body.appendChild(a);
   a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), BLOB_REVOKE_DELAY_MS);
 }

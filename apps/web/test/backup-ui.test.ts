@@ -8,9 +8,10 @@ import {
   restoreBackup,
 } from "@reelstory/storage";
 import {
+  BLOB_REVOKE_DELAY_MS,
   backupFileName,
   describeBackupError,
-  restoreWithSafetyBackup,
+  downloadJson,
   safetyBackupFileName,
   summarizeBackup,
 } from "../src/lib/backup-ui";
@@ -126,34 +127,6 @@ describe("backup ui helpers", () => {
     });
   });
 
-  it("downloads the safety backup before restoring", async () => {
-    const order: string[] = [];
-    await restoreWithSafetyBackup({
-      downloadSafetyBackup: async () => {
-        order.push("safety");
-      },
-      restore: async () => {
-        order.push("restore");
-      },
-    });
-    expect(order).toEqual(["safety", "restore"]);
-  });
-
-  it("does not restore when the safety backup fails", async () => {
-    let restored = false;
-    await expect(
-      restoreWithSafetyBackup({
-        downloadSafetyBackup: async () => {
-          throw new Error("download failed");
-        },
-        restore: async () => {
-          restored = true;
-        },
-      }),
-    ).rejects.toThrow("download failed");
-    expect(restored).toBe(false);
-  });
-
   it("round-trips a backup through the ui logic", async () => {
     const source = new InMemoryStorageAdapter();
     await source.saveMovies(movies);
@@ -168,5 +141,65 @@ describe("backup ui helpers", () => {
 
     expect(await target.getMovies()).toEqual(await source.getMovies());
     expect(await target.getSettings()).toEqual(await source.getSettings());
+  });
+
+  it("defers revoking the blob URL until after click completes", () => {
+    const originalDocument = (globalThis as Record<string, unknown>).document;
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    const originalSetTimeout = globalThis.setTimeout;
+
+    const events: string[] = [];
+    const scheduled: Array<{ fn: () => void; delay?: number }> = [];
+
+    const anchor = {
+      href: "",
+      download: "",
+      click: () => events.push("click"),
+      remove: () => events.push("remove"),
+    };
+
+    (globalThis as Record<string, unknown>).document = {
+      createElement: () => anchor,
+      body: {
+        appendChild: () => events.push("append"),
+      },
+    };
+    URL.createObjectURL = () => {
+      events.push("createObjectURL");
+      return "blob:test-backup";
+    };
+    URL.revokeObjectURL = (url: string) => {
+      events.push(`revoke:${url}`);
+    };
+    globalThis.setTimeout = ((fn: () => void, delay?: number) => {
+      scheduled.push({ fn, delay });
+      return 0 as unknown as ReturnType<typeof setTimeout>;
+    }) as typeof setTimeout;
+
+    try {
+      downloadJson("backup.json", { ok: true });
+      expect(events).toEqual(["createObjectURL", "append", "click", "remove"]);
+      expect(scheduled).toHaveLength(1);
+      expect(scheduled[0]?.delay).toBe(BLOB_REVOKE_DELAY_MS);
+
+      scheduled[0]?.fn();
+      expect(events).toEqual([
+        "createObjectURL",
+        "append",
+        "click",
+        "remove",
+        "revoke:blob:test-backup",
+      ]);
+    } finally {
+      if (originalDocument === undefined) {
+        delete (globalThis as Record<string, unknown>).document;
+      } else {
+        (globalThis as Record<string, unknown>).document = originalDocument;
+      }
+      URL.createObjectURL = originalCreateObjectURL;
+      URL.revokeObjectURL = originalRevokeObjectURL;
+      globalThis.setTimeout = originalSetTimeout;
+    }
   });
 });

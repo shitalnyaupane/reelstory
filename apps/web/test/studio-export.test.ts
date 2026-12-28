@@ -1,10 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { buildSingleFilmDocument } from "@reelstory/templates";
 import type { FilmActivity, Movie } from "@reelstory/validation";
-import {
-  LEGACY_EDITOR_PATH,
-  LEGACY_EDITOR_REDIRECT,
-} from "../src/lib/legacy-editor-route";
+import nextConfig from "../next.config";
 import {
   canDownloadPosterSticker,
   exportModesFor,
@@ -71,8 +68,12 @@ describe("prepare for Instagram disclosure", () => {
 });
 
 describe("legacy editor route", () => {
-  it("redirects the old editor path to the Story Studio anchor", () => {
-    expect(LEGACY_EDITOR_PATH).toBe("/create");
-    expect(LEGACY_EDITOR_REDIRECT).toBe("/#story-studio");
+  it("redirects the old editor path to the Story Studio anchor", async () => {
+    const redirects = await nextConfig.redirects?.();
+    expect(redirects).toContainEqual({
+      source: "/create",
+      destination: "/#story-studio",
+      permanent: false,
+    });
   });
 });
