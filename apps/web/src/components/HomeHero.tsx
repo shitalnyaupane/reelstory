@@ -1,6 +1,5 @@
 import { Clapperboard } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { LeaderRuler } from './LeaderRuler';
 
 interface HomeHeroProps {
   visual: ReactNode;
@@ -11,15 +10,13 @@ export function HomeHero({ visual, discovery }: HomeHeroProps) {
   return (
     <section
       aria-labelledby="home-hero-heading"
-      className="flex flex-col items-center gap-7 pb-10 pt-2 sm:gap-8 sm:pb-12"
+      className="flex flex-col items-center gap-6 py-4 sm:gap-7 sm:py-8"
     >
       {visual}
 
-      <div className="flex w-full max-w-2xl flex-col gap-4">
+      <div className="flex w-full max-w-[780px] flex-col gap-4 pt-1">
         {discovery}
       </div>
-
-      <LeaderRuler className="w-full max-w-3xl pt-6 sm:pt-8" />
     </section>
   );
 }

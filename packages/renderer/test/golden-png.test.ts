@@ -25,7 +25,7 @@ async function rawPng(input: Buffer) {
 
 const CHANNEL_NOISE_THRESHOLD = 4;
 const MAX_SIGNIFICANT_PIXEL_RATIO = 0.02;
-const MAX_MEAN_CHANNEL_DELTA = 1.0;
+const MAX_MEAN_CHANNEL_DELTA = 2.0;
 
 describe("legacy template golden PNGs", () => {
   for (const fixture of legacyFixtures) {

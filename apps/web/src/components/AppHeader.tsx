@@ -54,7 +54,7 @@ export function AppHeader({
             </span>
           </button>
 
-          <nav aria-label="Primary" className="hidden items-center gap-1 sm:flex sm:gap-3">
+          <nav aria-label="Primary" className="hidden items-center gap-1 sm:flex sm:gap-2">
             {destinations.map((destination) => {
               const isActive = activeTab === destination.id;
               return (
@@ -63,10 +63,10 @@ export function AppHeader({
                   type="button"
                   onClick={() => onTabChange(destination.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`min-h-11 border-b-2 px-2 text-sm transition-colors sm:px-3 ${
+                  className={`relative flex h-16 min-h-11 items-center px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-text ${
                     isActive
-                      ? 'border-accent-text text-text'
-                      : 'border-transparent text-muted hover:text-text'
+                      ? 'text-text after:absolute after:inset-x-1 after:bottom-0 after:h-[2px] after:bg-accent-text'
+                      : 'text-text-soft hover:text-text'
                   }`}
                 >
                   {destination.label}

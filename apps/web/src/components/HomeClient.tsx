@@ -912,7 +912,7 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
         onConnectProfile={() => setIsImportModalOpen(true)}
       />
 
-      <main className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col gap-10 px-5 pb-24 pt-8 sm:gap-12 sm:px-8 sm:pt-10 md:px-10 md:pb-14">
+      <main className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col gap-10 px-5 pb-12 pt-6 sm:gap-10 sm:px-8 sm:pt-8 md:px-10 md:pb-10">
           {statusMessage && <StatusToast message={statusMessage} />}
 
           {migrationNotice && (
@@ -965,7 +965,15 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
             />
           ) : (
             <>
-              {hero}
+              <div
+                className={
+                  !isLibraryLoading && !hasLibrary
+                    ? 'flex flex-1 flex-col justify-center'
+                    : undefined
+                }
+              >
+                {hero}
+              </div>
 
               {syncError && (
                 <SyncErrorBanner
