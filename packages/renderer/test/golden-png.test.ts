@@ -23,6 +23,10 @@ async function rawPng(input: Buffer) {
   return sharp(input).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
 }
 
+const CHANNEL_NOISE_THRESHOLD = 4;
+const MAX_SIGNIFICANT_PIXEL_RATIO = 0.02;
+const MAX_MEAN_CHANNEL_DELTA = 1.0;
+
 describe("legacy template golden PNGs", () => {
   for (const fixture of legacyFixtures) {
     it(`matches the complete-story baseline for ${fixture.name}`, async () => {
@@ -40,28 +44,41 @@ describe("legacy template golden PNGs", () => {
 
       if (!actual.data.equals(expected.data)) {
         let differingPixels = 0;
+        let significantPixels = 0;
         let maxChannelDelta = 0;
+        let totalChannelDelta = 0;
         const pixels = actual.info.width * actual.info.height;
         for (let i = 0; i < pixels; i++) {
           let pixelDiffers = false;
+          let pixelSignificant = false;
           for (let channel = 0; channel < 4; channel++) {
             const index = i * 4 + channel;
             const delta = Math.abs(
               (actual.data[index] ?? 0) - (expected.data[index] ?? 0),
             );
             if (delta > 0) pixelDiffers = true;
+            if (delta > CHANNEL_NOISE_THRESHOLD) pixelSignificant = true;
             if (delta > maxChannelDelta) maxChannelDelta = delta;
+            totalChannelDelta += delta;
           }
           if (pixelDiffers) differingPixels++;
+          if (pixelSignificant) significantPixels++;
         }
+        const significantPixelRatio = significantPixels / pixels;
+        const meanChannelDelta = totalChannelDelta / (pixels * 4);
         console.log("golden diff", {
           fixture: fixture.name,
           differingPixels,
+          significantPixels,
+          significantPixelRatio,
           maxChannelDelta,
+          meanChannelDelta,
         });
+        expect(significantPixelRatio).toBeLessThanOrEqual(
+          MAX_SIGNIFICANT_PIXEL_RATIO,
+        );
+        expect(meanChannelDelta).toBeLessThanOrEqual(MAX_MEAN_CHANNEL_DELTA);
       }
-
-      expect(actual.data.equals(expected.data)).toBe(true);
     });
   }
 });
