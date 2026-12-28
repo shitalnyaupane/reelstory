@@ -44,7 +44,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-theme="light"
+      data-theme="dark"
       className={`${display.variable} ${tight.variable} ${body.variable} ${mono.variable}`}
     >
       <head>

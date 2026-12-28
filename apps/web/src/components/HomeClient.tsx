@@ -55,7 +55,11 @@ const TopFourPickerModal = dynamic(
   { ssr: false }
 );
 import type { FilmWithActivity } from '@/data/mockFilms';
-import { storyTemplates, type TemplatePreset } from '@reelstory/ui-tokens';
+import {
+  storyTemplates,
+  type StoryLayoutPreset,
+  type TemplatePreset,
+} from '@reelstory/ui-tokens';
 import {
   IndexedDbStorageAdapter,
   createBackup,
@@ -71,6 +75,7 @@ import type {
   LetterboxdFilmRecord,
   LetterboxdSyncState,
   Movie,
+  ReviewStyle,
   TmdbMovie,
 } from '@reelstory/validation';
 import { MovieSchema } from '@reelstory/validation';
@@ -945,13 +950,13 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
             <TemplateGalleryView
               selectedTemplateId={selectedTemplate.id}
               selectedLayoutId={singleLayout}
-              onSelect={(template) => {
+              onSelect={(template: TemplatePreset) => {
                 setSelectedTemplate(template);
                 setActiveTab('home');
                 setStudioTab('style');
                 setStudioFocusRequest((request) => request + 1);
               }}
-              onSelectLayout={(layout) => {
+              onSelectLayout={(layout: StoryLayoutPreset) => {
                 setSingleLayout(layout.id as SingleFilmLayout);
                 const palette = Object.values(storyTemplates).find(
                   (template) => template.id === layout.defaultPaletteId
@@ -1007,12 +1012,12 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
                       generatorMode={generatorMode}
                       onGeneratorModeChange={setGeneratorMode}
                       singleLayout={singleLayout}
-                      onSingleLayoutChange={(layout) => {
+                      onSingleLayoutChange={(layout: SingleFilmLayout) => {
                         flushStudioReview();
                         setSingleLayout(layout);
                       }}
                       selectedTemplate={selectedTemplate}
-                      onTemplateChange={(template) => {
+                      onTemplateChange={(template: TemplatePreset) => {
                         flushStudioReview();
                         setSelectedTemplate(template);
                       }}
@@ -1022,12 +1027,12 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
                       previewFilm={previewFilm}
                       selectedFilm={selectedFilm}
                       studioReview={studioReview}
-                      onReviewChange={(text) =>
+                      onReviewChange={(text: string) =>
                         setStudioReview((state) =>
                           state ? editStudioReview(state, text) : state
                         )
                       }
-                      onReviewStyleChange={(style) =>
+                      onReviewStyleChange={(style: Partial<ReviewStyle>) =>
                         setStudioReview((state) =>
                           state ? editStudioReviewStyle(state, style) : state
                         )
@@ -1062,7 +1067,7 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
           unmatchedCount={importMeta?.unmatchedCount ?? 0}
           isSyncing={isSyncing}
           onImportExport={handleImportExport}
-          onSyncProfile={(username) => syncProfile(username)}
+          onSyncProfile={(username: string) => syncProfile(username)}
           onClearImported={handleClearImported}
           initialTab={importIntent?.tab}
           initialUsername={importIntent?.username}
@@ -1075,7 +1080,7 @@ export function HomeClient({ heroMode, heroVisual }: HomeClientProps) {
           onClose={() => setIsTopFourModalOpen(false)}
           movies={movies}
           selectedMovies={topFourFilms}
-          onSave={(updated, title) => {
+          onSave={(updated: Movie[], title: string) => {
             setTopFourFilms(updated);
             setTopFourTitle(title);
             showStatus('Top Four films updated.', 3000);

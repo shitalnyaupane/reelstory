@@ -652,7 +652,7 @@ export function StoryBuilder({
                     film={previewFilm}
                     layout={singleLayout}
                     templateId={templateKey}
-                    onChange={(next) =>
+                    onChange={(next: ArtworkOverride | undefined) =>
                       onArtworkChange(selectedFilm.movie.id, next)
                     }
                   />
@@ -748,7 +748,7 @@ export function StoryBuilder({
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                       <FontPicker
                         value={studioReview.draftStyle.font}
-                        onChange={(font) =>
+                        onChange={(font: string | undefined) =>
                           onReviewStyleChange({
                             ...studioReview.draftStyle,
                             font: font as ReviewStyle['font'],
