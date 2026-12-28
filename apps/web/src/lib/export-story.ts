@@ -139,6 +139,14 @@ function exportImageUrl(url: string): string {
     : url;
 }
 
+export function mergeFontFaceCss(
+  baseCss: string,
+  selectedCss: string | null | undefined,
+): string {
+  if (!selectedCss || selectedCss === baseCss) return baseCss;
+  return `${baseCss}\n${selectedCss}`;
+}
+
 async function createStoryExport(
   document: StoryDocument,
   options: ExportStoryOptions,
@@ -164,7 +172,8 @@ async function createStoryExport(
   const { buildFontFaceCss, buildReviewFontFaceCss } =
     await import("@reelstory/renderer/fonts");
   const fontId = reviewFontId(inlineResult.document);
-  let fontFaceCss = buildFontFaceCss();
+  const baseFontFaceCss = buildFontFaceCss();
+  let fontFaceCss = baseFontFaceCss;
   let fontWarning: string | null = null;
 
   if (fontId) {
@@ -174,7 +183,7 @@ async function createStoryExport(
         : [];
       const selectedCss = await buildReviewFontFaceCss(fontId, externalFaces);
       if (selectedCss) {
-        fontFaceCss = selectedCss;
+        fontFaceCss = mergeFontFaceCss(baseFontFaceCss, selectedCss);
       } else {
         fontWarning =
           "The selected review font could not be loaded. The export uses the template font instead.";

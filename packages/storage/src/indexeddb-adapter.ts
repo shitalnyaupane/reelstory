@@ -22,6 +22,14 @@ function nextTask(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
 export class IndexedDbStorageAdapter implements IStorageAdapter {
   private db: IDBDatabase | null = null;
   private fallback: InMemoryStorageAdapter | null = null;
@@ -32,7 +40,8 @@ export class IndexedDbStorageAdapter implements IStorageAdapter {
       return this.fallback.init();
     }
 
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
+      let settled = false;
       const request = window.indexedDB.open(DB_NAME, DB_VERSION);
 
       request.onupgradeneeded = (event: IDBVersionChangeEvent) => {
@@ -75,12 +84,46 @@ export class IndexedDbStorageAdapter implements IStorageAdapter {
         }
       };
 
+      request.onblocked = () => {
+        console.warn("IndexedDB upgrade blocked by another open tab.");
+        if (!settled) {
+          settled = true;
+          reject(
+            new Error(
+              "IndexedDB upgrade is blocked by another open tab. Close other tabs and try again.",
+            ),
+          );
+        }
+      };
+
       request.onsuccess = () => {
-        this.db = request.result;
+        const db = request.result;
+        if (settled) {
+          db.close();
+          return;
+        }
+        settled = true;
+
+        db.onversionchange = () => {
+          db.close();
+          if (this.db === db) {
+            this.db = null;
+          }
+        };
+
+        db.onclose = () => {
+          if (this.db === db) {
+            this.db = null;
+          }
+        };
+
+        this.db = db;
         resolve();
       };
 
       request.onerror = () => {
+        if (settled) return;
+        settled = true;
         console.warn("IndexedDB failed to open, falling back to memory store.");
         this.fallback = new InMemoryStorageAdapter();
         resolve();
@@ -120,20 +163,6 @@ export class IndexedDbStorageAdapter implements IStorageAdapter {
       });
       if (start + chunkSize < items.length) await nextTask();
     }
-  }
-
-  private async clearStore(storeName: string): Promise<void> {
-    if (this.fallback) return;
-    await new Promise<void>((resolve, reject) => {
-      if (!this.db) {
-        resolve();
-        return;
-      }
-      const tx = this.db.transaction(storeName, "readwrite");
-      tx.objectStore(storeName).clear();
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
   }
 
   async saveMovies(movies: Movie[]): Promise<void> {
@@ -264,21 +293,126 @@ export class IndexedDbStorageAdapter implements IStorageAdapter {
     });
   }
 
+  private async replaceStore(
+    storeName: string,
+    items: unknown[],
+  ): Promise<void> {
+    if (this.fallback) return;
+    await new Promise<void>((resolve, reject) => {
+      if (!this.db) {
+        reject(new Error("DB not initialized"));
+        return;
+      }
+      const tx = this.db.transaction(storeName, "readwrite");
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () =>
+        reject(tx.error ?? new Error(`Replace transaction aborted for ${storeName}.`));
+
+      try {
+        const store = tx.objectStore(storeName);
+        store.clear();
+        for (const item of items) {
+          store.put(item);
+        }
+      } catch (error) {
+        try {
+          tx.abort();
+        } catch {
+          // Transaction may already be aborting or finished.
+        }
+        reject(error);
+      }
+    });
+  }
+
+  private async clearStores(storeNames: string[]): Promise<void> {
+    if (this.fallback) return;
+    await new Promise<void>((resolve, reject) => {
+      if (!this.db) {
+        reject(new Error("DB not initialized"));
+        return;
+      }
+      const tx = this.db.transaction(storeNames, "readwrite");
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () =>
+        reject(tx.error ?? new Error("Clear transaction aborted."));
+
+      try {
+        for (const name of storeNames) {
+          tx.objectStore(name).clear();
+        }
+      } catch (error) {
+        try {
+          tx.abort();
+        } catch {
+          // Transaction may already be aborting or finished.
+        }
+        reject(error);
+      }
+    });
+  }
+
   async saveSettings(settings: Partial<UserSettings>): Promise<void> {
     if (this.fallback) return this.fallback.saveSettings(settings);
 
     return new Promise((resolve, reject) => {
+      if (!this.db) {
+        reject(new Error("DB not initialized"));
+        return;
+      }
+
+      const tx = this.db.transaction("settings", "readwrite");
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () =>
+        reject(tx.error ?? new Error("Settings transaction aborted."));
+
       try {
-        const current = this.getSettings();
-        current.then((curr) => {
-          const updated = { ...curr, ...settings };
-          const store = this.getStore("settings", "readwrite");
-          const req = store.put({ key: "main", ...updated });
-          req.onsuccess = () => resolve();
-          req.onerror = () => reject(req.error);
-        });
-      } catch (err) {
-        reject(err);
+        const store = tx.objectStore("settings");
+        const getReq = store.get("main");
+
+        getReq.onerror = () => {
+          reject(getReq.error);
+        };
+
+        getReq.onsuccess = () => {
+          try {
+            const existing = isPlainObject(getReq.result)
+              ? { ...getReq.result }
+              : {};
+            delete existing.key;
+            delete existing.tmdbApiKey;
+
+            const current: UserSettings = {
+              theme: "dark",
+              defaultTemplateId: "noir",
+              ...(existing as Partial<UserSettings>),
+            };
+            const updated: Record<string, unknown> = {
+              key: "main",
+              ...current,
+              ...settings,
+            };
+            delete updated.tmdbApiKey;
+            store.put(updated);
+          } catch (error) {
+            try {
+              tx.abort();
+            } catch {
+              // Transaction may already be aborting or finished.
+            }
+            reject(error);
+          }
+        };
+      } catch (error) {
+        try {
+          tx.abort();
+        } catch {
+          // Transaction may already be aborting or finished.
+        }
+        reject(error);
       }
     });
   }
@@ -378,19 +512,17 @@ export class IndexedDbStorageAdapter implements IStorageAdapter {
 
   async replaceMovies(movies: Movie[]): Promise<void> {
     if (this.fallback) return this.fallback.replaceMovies(movies);
-    await this.clearStore("movies");
-    await this.putMany("movies", movies);
+    await this.replaceStore("movies", movies);
   }
 
   async replaceActivities(activities: FilmActivity[]): Promise<void> {
     if (this.fallback) return this.fallback.replaceActivities(activities);
-    await this.clearStore("activities");
-    await this.putMany("activities", activities);
+    await this.replaceStore("activities", activities);
   }
 
   async clearProfile(): Promise<void> {
     if (this.fallback) return this.fallback.clearProfile();
-    await this.clearStore("profile");
+    await this.clearStores(["profile"]);
   }
 
   async saveLetterboxdFilms(films: LetterboxdFilmRecord[]): Promise<void> {
@@ -400,8 +532,7 @@ export class IndexedDbStorageAdapter implements IStorageAdapter {
 
   async replaceLetterboxdFilms(films: LetterboxdFilmRecord[]): Promise<void> {
     if (this.fallback) return this.fallback.replaceLetterboxdFilms(films);
-    await this.clearStore("letterboxdFilms");
-    await this.putMany("letterboxdFilms", films);
+    await this.replaceStore("letterboxdFilms", films);
   }
 
   async saveLetterboxdFilm(film: LetterboxdFilmRecord): Promise<void> {
@@ -469,17 +600,22 @@ export class IndexedDbStorageAdapter implements IStorageAdapter {
 
   async clearLetterboxdData(): Promise<void> {
     if (this.fallback) return this.fallback.clearLetterboxdData();
-    await this.clearStore("letterboxdFilms");
-    await this.clearStore("importMeta");
-    await this.clearStore("syncState");
-    await this.clearStore("profile");
+    await this.clearStores([
+      "letterboxdFilms",
+      "importMeta",
+      "syncState",
+      "profile",
+    ]);
   }
 
   async replaceAll(data: BackupData): Promise<void> {
     if (this.fallback) return this.fallback.replaceAll(data);
 
     return new Promise((resolve, reject) => {
-      if (!this.db) return resolve();
+      if (!this.db) {
+        reject(new Error("DB not initialized"));
+        return;
+      }
       const stores = [
         "movies",
         "activities",
@@ -523,7 +659,10 @@ export class IndexedDbStorageAdapter implements IStorageAdapter {
     if (this.fallback) return this.fallback.clearAll();
 
     return new Promise((resolve, reject) => {
-      if (!this.db) return resolve();
+      if (!this.db) {
+        reject(new Error("DB not initialized"));
+        return;
+      }
       const tx = this.db.transaction(
         [
           "movies",
@@ -545,6 +684,8 @@ export class IndexedDbStorageAdapter implements IStorageAdapter {
       tx.objectStore("syncState").clear();
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () =>
+        reject(tx.error ?? new Error("Clear transaction aborted."));
     });
   }
 }

@@ -6,7 +6,6 @@ import type { BackupBundle } from '@reelstory/validation';
 import { parseBackup } from '@reelstory/storage';
 import {
   describeBackupError,
-  restoreWithSafetyBackup,
   summarizeBackup,
 } from '@/lib/backup-ui';
 
@@ -125,10 +124,8 @@ export function DataBackupSection({
     setRestoring(true);
     setRestoreError(null);
     try {
-      await restoreWithSafetyBackup({
-        downloadSafetyBackup: onDownloadSafetyBackup,
-        restore: () => onRestoreBackup(pending),
-      });
+      await onDownloadSafetyBackup();
+      await onRestoreBackup(pending);
       setPending(null);
     } catch {
       setRestoreError(
