@@ -23,7 +23,7 @@ export function LetterboxdProfileBadge({
       <button
         type="button"
         onClick={onConnect}
-        className="inline-flex min-h-11 items-center gap-2 rounded-pill border border-control-line bg-elev/40 px-3 text-xs text-muted transition-colors hover:border-accent-text hover:text-text focus-visible:outline-2 focus-visible:outline-accent-text"
+        className="inline-flex min-h-11 items-center gap-2 rounded-pill border border-control-line bg-elev/40 px-3.5 text-xs font-medium text-text-soft transition-colors hover:border-accent-text hover:text-text focus-visible:outline-2 focus-visible:outline-accent-text"
       >
         <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
         <span>Connect Letterboxd</span>

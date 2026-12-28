@@ -149,8 +149,8 @@ export function HomeSearch({
       onSubmit={handleSubmit}
       className="flex w-full flex-col gap-2.5"
     >
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
           <label htmlFor="home-search" className="sr-only">
             Search films or paste a Letterboxd link or profile
           </label>
@@ -167,14 +167,14 @@ export function HomeSearch({
             placeholder="Search films or paste a Letterboxd link"
             autoComplete="off"
             spellCheck={false}
-            className="min-h-12 w-full rounded-pill border border-control-line bg-surface pl-11 pr-4 text-sm text-text placeholder:text-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
+            className="h-12 min-h-12 w-full rounded-pill border border-control-line bg-surface pl-11 pr-4 text-sm text-text placeholder:text-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
           />
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
           <button
             type="submit"
             disabled={busy}
-            className="rs-primary w-full"
+            className="rs-primary !h-12 !min-h-12 w-full whitespace-nowrap sm:w-auto sm:px-6"
           >
             {busy ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -189,9 +189,9 @@ export function HomeSearch({
             type="button"
             disabled={busy}
             onClick={handleImportClick}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill border border-control-line bg-surface px-5 text-sm font-medium text-text transition-colors hover:border-accent-text hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-12 min-h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-pill border border-line bg-surface/60 px-4 text-sm font-medium text-text-soft transition-colors hover:border-control-line hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text disabled:cursor-not-allowed disabled:opacity-60 sm:px-5"
           >
-            <UserRound className="h-4 w-4" aria-hidden="true" />
+            <UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Import profile</span>
           </button>
         </div>
