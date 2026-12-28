@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Moon, Sun } from 'lucide-react';
 import type { ImportedProfile } from '@reelstory/validation';
 import { LetterboxdProfileBadge } from './LetterboxdProfileBadge';
 import { MobileNavSheet } from './MobileNavSheet';
+import { ThemeToggle } from './ThemeToggle';
 
 interface AppHeaderProps {
   activeTab: string;
@@ -81,19 +81,7 @@ export function AppHeader({
             profile={profile}
             onConnect={onConnectProfile}
           />
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface hover:text-text focus-visible:outline-2 focus-visible:outline-accent-text sm:flex"
-          >
-            {theme === 'dark' ? (
-              <Sun className="h-5 w-5" />
-            ) : (
-              <Moon className="h-5 w-5" />
-            )}
-          </button>
+          <ThemeToggle theme={theme} onToggle={toggleTheme} />
           <MobileNavSheet
             activeTab={activeTab}
             onTabChange={onTabChange}

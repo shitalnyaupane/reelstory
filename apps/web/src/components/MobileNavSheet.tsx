@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Menu, Moon, Sun, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
+import { ThemeToggleSwitch } from './ThemeToggle';
 
 interface MobileNavSheetProps {
   activeTab: string;
@@ -110,14 +111,12 @@ export function MobileNavSheet({
               <button
                 type="button"
                 onClick={onToggleTheme}
-                className="flex min-h-12 items-center justify-between text-left text-base text-text"
+                role="switch"
+                aria-checked={theme === 'dark'}
+                className="group flex min-h-12 items-center justify-between text-left text-base text-text"
               >
-                <span>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</span>
-                {theme === 'dark' ? (
-                  <Sun className="h-5 w-5 text-muted" aria-hidden="true" />
-                ) : (
-                  <Moon className="h-5 w-5 text-muted" aria-hidden="true" />
-                )}
+                <span>{theme === 'dark' ? 'Dark theme' : 'Light theme'}</span>
+                <ThemeToggleSwitch theme={theme} />
               </button>
             </nav>
           </div>
